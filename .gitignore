@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.vite/
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Local data / caches (fetched market data and watchlist live here)
+data/
+
+# Logs / OS
+*.log
+.DS_Store
+Thumbs.db

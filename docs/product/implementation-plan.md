@@ -1,0 +1,277 @@
+# 多阶段实施计划（Iteration / 交付批次）
+
+> 日期：2026-12-19  
+> 配套：`docs/product/route-design.md`（路线与原则）、`docs/product/work-items.md`（工作项编号与验收）、`docs/product/technical-design.md`（技术设计）  
+> 说明：下面的“体量”用相对等级（S ≈ 0.5 天内、M ≈ 1–2 天、L ≈ 2–3 天，专注开发估算，不含等待用户确认时间）。**不追求一步到位**：每个迭代都是可运行、可演示、可验收的小闭环；每完成一个值得看的批次就启动程序给用户看。
+
+## 0. 执行规则
+
+1. **垂直切片**：每个迭代尽量包含「数据/接口 → 测试 → UI → Electron 启动验收 → 更新文档」，避免先做半个月底层再见不到界面。
+2. **先真实、后增强**：优先接入免费、可批量、真实的数据源；没有真实来源的东西不编造（尤其社区情绪/AI 舆情）。
+3. **降级优先**：任何真实数据接口都必须有缓存/演示兜底和错误状态；演示数据必须显式标注。
+4. **每批体量可控**：单批 ≤ 2–3 天；大阶段拆成 3–5 个批次；每批完成后更新 `work-items.md` 状态。
+5. **用户可见**：阶段/批次完成 → 构建 → 启动 Electron 给用户看 → 根据反馈再迭代。
+6. **先文档后编码**：路线、技术方案、工作项、口径在编码前落盘；代码与文档同批更新。
+
+---
+
+## 1. 总览
+
+| 阶段 | 批次 | 主题 | 体量 | 主要产出 | 状态 |
+|---|---|---|---|---|---|
+| **Phase 0** | — | 基础骨架 | 已完成 | 桌面壳、日线数据、行情、基金演示、实验室、回测、教程、设置 | ✅ |
+| **Phase 1** | 1.0 | 数据摸底与口径验证 | S–M | `docs/research/data-sources-phase1.md`（初版 + clist 限流/备用源记录） | ✅/持续 |
+|  | 1.1 | 后端数据底座 + API | M | 快照/分时/广度/板块/异动/资金/快讯/公告 + 缓存/降级 + 测试 | ✅ 初版完成 |
+|  | 1.2 | 态势全景骨架（前两排） | M | 替换总览：资产条 + 指数分时三联 + 市场广度与温度 + 数据溯源/五态 | ✅ 完成 |
+|  | 1.3 | 板块 + 异动/资金 + 快讯 + 自选实时化 | L | 六区完整 + 板块详情简页 + 快讯/公告 + 自选实时快照 | 🟡 初版完成（资金流 3/5 日与概念/地区备用源待补） |
+|  | 1.4 | 联动/搜索/性能/验收 | M | Ctrl+K 全局搜索、下钻联动、快捷键基础、性能与 5 问验收、更新文档 | 🟡 部分完成（Ctrl+K/下钻/验收已做；G+数字、性能基线待补） |
+|  | 1.5 | 缓冲与打磨 | S–M | 口径词典/概念卡、密度微调、真实源连续采样修正 | 🔜 待用户反馈后进入 |
+| **Phase 2** | 2.1 | 标的详情统一壳 + 分时/盘口 | M–L | 统一详情页框架、分时升级、五档盘口、分时成交 | ⏳ |
+|  | 2.2 | K 线增强 + 资金流面板 | M | 分钟 K/指标、个股资金流、板块联动 | ⏳ |
+|  | 2.3 | 基本面/资讯/板块题材 | L | 基本面摘要、公告/研报/新闻时间线、板块与题材页、同业对比 | ⏳ |
+|  | 2.4 | ETF/基金专属 + 学习嵌入 | M | 折溢价/成分/跟踪误差、概念卡与教程入口 | ⏳ |
+| **Phase 3** | 3.1 | 因子数据层（PIT） | M–L | 截面行情/估值/财务、数据版本（Parquet） | ✅ 初版 |
+|  | 3.2 | 因子分组/IC/换手 | M | 10 因子、相关性、合成（等权/自定义/IC/正交化）、中性化 | ✅ 初版 |
+|  | 3.3 | 多策略回测 + 滚动验证 | L | 5 策略（含定投/网格）、ETF 动量 walk-forward、成本敏感性、热力图 | ✅ 初版 |
+|  | 3.4 | 事件研究与实验档案 | M | 财报/涨停/跌停事件研究；四类实验自动落盘 | ✅ 初版 |
+| **Phase 4** | 4.1（M1） | 每日复盘草稿 | M | `#/daily` + 固定章节草稿聚合/我的记录/保存/历史/导出（S4-005） | ✅ 完成（2026-12-20，D-046） |
+|  | 4.2（M2） | 观察池规则 + 预警中心 | L | `daily/alerts.py` + `/api/daily/alerts/*` + `#/daily?tab=alerts` 规则/评估/冷却/日志 + 全局监控 toast + 自选徽标（S4-003 + S4-002） | ✅ 完成（2026-12-20，D-047） |
+|  | 4.3（M3） | 条件选股（候选池内） | M–L | 字段目录、条件运行、命中原因、跳过统计、预设、关注池（S4-001） | ✅ 完成（2026-12-20，D-048） |
+|  | 4.4（M4） | 决策/研究日志与偏差提示 | M | 本地 JSONL 日志、规则型提示、导出（S4-006） | ✅ 完成（2026-12-20，D-050） |
+|  | 4.5（M5） | 学习任务/进度 + 导出备份 | S–M | 学习中心进度、备份导入导出（S4-007 + S4-008） | ✅ 完成（2026-12-20，D-051） |
+| **Phase 5** | 5.1 | 基金真实净值 + ETF 分析 | M–L | 替换演示净值、折溢价/跟踪误差/基金对比（⏸ 暂缓，不阻塞 Phase 4） | ⏸ 后续 |
+|  | 5.2 | 可转债 / 期货基差 | M–L | 双低与条款、基差/展期/主力拼接（⏸ 衍生品暂缓） | ⏸ 暂缓 |
+|  | 5.3 | 期权 T 型报价/IV/Greeks | M–L | 期权链、BS 定价、波动率微笑（⏸ 衍生品暂缓） | ⏸ 暂缓 |
+|  | 5.4 | 多市场与宏观日历 | M–L | 港股/美股指数与行情、财经日历 | ⏳ |
+| **Phase 6** | 6.1 | 打包/更新/诊断 | M–L | Windows 安装包、数据迁移、诊断包 | ⏳ |
+|  | 6.2 | 可溯源 AI 助手 | L | 复盘草稿、自然语言选股→可复现条件、引用来源 | ⏳ |
+
+---
+
+## 2. Phase 1 详细拆分（已完成参考）
+
+### 1.0 数据摸底与口径验证（S–M，已完成初版）
+
+- 实测数据源：腾讯快照/分时、东财 ulist 涨跌家数、涨停/跌停/炸板池、板块列表/成分、异动/资金流排行、新浪 7×24、东财公告。
+- 产出：`docs/research/data-sources-phase1.md`；锁定 Phase 1 接口与降级策略。
+- 待办：连续 3 个交易日采样、限频验证；属于持续事项，不阻塞 1.1。
+
+### 1.1 后端数据底座 + API（M）
+
+- 新增/扩展 provider：`TencentProvider`（快照、分时）、`EastmoneyRealtimeProvider`（ulist、榜单、板块、涨停池、公告）、`SinaNewsProvider`（7×24）；注册到状态表（含 source/is_demo/as_of/stale）。
+- 新增服务：`SituationService`（或拆 `QuoteService/IntradayService/BreadthService/SectorService/FlowService/NewsService`），带内存 TTL 缓存与 stale 回退；演示 provider 覆盖所有新接口。
+- 新增 API（详见 `technical-design.md`）：
+  - `GET /api/market/index-strip`
+  - `GET /api/market/intraday/{symbol}`
+  - `GET /api/market/breadth`
+  - `GET /api/market/sectors?kind=industry|concept|region&limit=`
+  - `GET /api/market/sector/{code}`
+  - `GET /api/market/movers?metric=speed|change_5m|amount&limit=`
+  - `GET /api/market/moneyflow?period=today&limit=`
+  - `GET /api/market/news?limit=`
+  - `GET /api/market/announcements?symbols=...`
+  - 升级 `GET/POST/DELETE /api/watchlist`（实时快照 + 迷你走势）
+- 测试：全部新接口在 `force_demo` 下 pytest；真实数据的冒烟脚本可单独运行，不进 CI 网络依赖。
+- 验收：接口返回 schema 稳定；每个响应有 `source/source_label/is_demo/as_of/stale`；真实源失败自动回退缓存/演示；`pytest` 通过。
+
+### 1.2 态势全景骨架（前两排）（M）
+
+- 用 `SituationPage` 替换原 `DashboardPage`（导航“总览”改为“全景”或保留“总览”；默认首页）。
+- 布局：顶部资产条；第一排三幅指数分时（上证/深证/创业板）并排 + 右侧/下方广度与温度面板。
+- 组件：`IndexStrip`、`IntradayChart`（复用 EChart，白线价/黄线均价/量柱、午休压缩、hover 十字线）、`BreadthPanel`、`ProvenanceMeta`、统一面板状态（loading/empty/error/stale/demo）。
+- 数据：`useLiveApi` hook 支持轮询（交易时段 5–10s；休市 60s/手动）、页面不可见暂停；失败保留旧数据并显示 stale。
+- 验收：启动 Electron，能看到真实的指数分时、涨跌家数、涨跌停、温度；离线演示模式也完整可见；无控制台错误。**此批次完成即启动给用户看。**
+
+### 1.3 板块 + 异动/资金 + 快讯 + 自选实时化（L）
+
+- 板块主线面板：行业/概念/地区 tabs，涨幅/主力净流入/领涨股，点击领涨股→详情，点击板块→板块简页（`#/sector/:code`）。
+- 异动雷达：涨速 / 5 分钟涨跌 / 成交额 Top 列表（按 metric 切换），行内显示涨跌幅、成交额、换手、涨速；口径 tooltip。
+- 资金流排行：今日主力净流入 Top 与净流出 Top（多日 3/5 日暂不纳入本批，后续验证后再加）。
+- 快讯面板：7×24 快讯（截断标题 + 时间 + 来源链接），可切换“只看自选相关”（按自选名称/代码过滤）；公告：自选相关公告列表/切换。
+- 自选观察池：实时价格/涨跌幅/成交额/换手/PE + 迷你分时/走势；保留旧接口兼容；操作增删。
+- 验收：首屏六区齐全，30 秒内回答五问；真实源数据与演示标识、刷新频率、下钻均可用。**完成后启动给用户看。**
+
+### 1.4 联动 / 搜索 / 性能 / 验收（M）
+
+- `Ctrl+K` 全局搜索弹窗：标的（本地目录 + 腾讯 smartbox 全市场：A 股/港股/指数/ETF/LOF，支持代码/名称/拼音首字母/全拼）、页面、教程章节；`Esc` 关闭、回车选择；快捷键帮助。
+- 下钻联动：自选/榜单/板块/快讯 → 详情/板块页/相关列表；返回保留上下文；顶部资产条点击切换到行情页（指数分时大图）。
+- 性能：首屏接口并行、面板级错误边界、骨架屏、避免无意义重渲染；记录启动与接口耗时。
+- 口径词典 1.0：至少覆盖 Phase 1 指标，面板标题旁 `?` 弹出定义/公式/来源/局限。
+- 验收：5 问脚本走查、Electron 启动演示、截图存档、更新 README/教程/work-items/decisions。
+
+### 1.5 缓冲与打磨（S–M）
+
+- 根据实测结果调轮询周期、字段异常处理（停牌、无涨跌幅、新股）。
+- 密度/排版微调（1440×900 与 1920×1080）；空态/错误态文案。
+- 真实源失败演练（断网/封接口），确认降级与演示模式无违和。
+
+---
+
+## 3. Phase 2–6 粗略拆分（后续细化）
+
+### Phase 2 标的详情 2.0（约 4 批，M–L）
+
+- **2.1** 统一详情壳 + 分时/五档盘口/分时成交（复用腾讯/东财 L1 数据；L2 不做）。验收：从全景点击任意标的，3 秒内看到分时 + 五档 + 成交。
+- **2.2** K 线增强（分钟 K、指标、区间统计）+ 个股资金流面板 + 所属板块联动。
+- **2.3** 基本面摘要（F10 精简）+ 资讯/公告/研报时间线（事实/观点分开）+ 板块与题材页 + 同业对比。
+- **2.4** ETF/基金专属（折溢价/成分/跟踪误差/费率）+ 学习嵌入（概念卡、教程、实验提示）。
+
+### Phase 3 研究实验室 2.0（约 4 批，M–L）
+
+- **3.1** 因子数据层：行情/估值/财务 PIT，DuckDB 落地，数据版本。
+- **3.2** 因子分组 / IC / 换手实验 UI（动量/价值/质量/低波）。
+- **3.3** 多策略回测（ETF 轮动、再平衡、定投）+ 滚动前推 + 成本/涨跌停敏感性。
+- **3.4** 事件研究（财报/涨停/指数调样）+ 实验档案自动落盘。
+
+### Phase 4 选股 · 预警 · 复盘（设计基线：`docs/product/daily-loop-plan.md`，D-044）
+
+> 2026-12-20 用户确认：衍生品（bond/swap/option/future）对个人投资者使用较少，暂不作为方向；下一阶段聚焦**日常闭环**。S4-004 本地模拟组合/纸面交易暂缓；全市场扫描不默认承诺（需另做数据探针）。
+> 进展：**M1（4.1，S4-005）每日复盘草稿**、**M2（4.2，S4-003 + S4-002）观察池规则与预警中心**、**M3（4.3，S4-001）条件选股（候选池内 v1）**、**M4（4.4，S4-006）决策/研究日志与规则型偏差提示**、**M5（4.5，S4-007 + S4-008）学习任务与进度 + 数据导出与备份** 已于 2026-12-20 全部上线（D-046 / D-047 / D-048 / D-050 / D-051）；Phase 4 非暂缓项完成。
+
+- **M1（4.1，S4-005）每日复盘草稿**（M，首批）：`daily/review.py` + `GET /api/daily/review/draft?date=`、`POST /api/daily/review/save`、`GET /api/daily/review/list`、`GET/DELETE /api/daily/review/{date}`；固定章节（市场概览 / 板块主线 / 资金流 / 自选与观察池 / 预警触发占位 / 公告快讯 / 实验与学习 / 我的记录）；本地 `data/daily/reviews/YYYY-MM-DD.json|md`；`#/daily` 页面壳 + 「每日复盘」页签（生成/编辑/保存/历史/复制/导出）；各节来源/时间/演示/降级显式标注；态势全景「今日复盘」快捷入口。
+- **M2（4.2，S4-003 + S4-002）观察池规则与预警中心**（L，可拆 M2a 存储/CRUD/评估/冷却/日志 + M2b 轮询/应用内提示/可选桌面通知/徽标）：规则作用域单只/自选/分组；类型价格上下、涨跌幅上下、振幅、量比（可得时）、新公告、快讯关键词；`POST /api/daily/alerts/evaluate` 幂等评估；日志上限 1000；冷却持久化；仅应用运行时评估；自选行「设置预警」。
+- **M3（4.3，S4-001）条件选股**（M–L，可拆 M3a 候选池/字段/条件/预设 + M3b 可选板块池与 K 线派生字段）：v1 候选池 watchlist / watchlist_group / custom（≤100）；批量快照字段 + 缺失进 `skipped`；`hit_reasons` 可复算；结果可下钻/加入自选/关注池/送入实验室；明确“筛选线索，不构成建议”。
+- **M4（4.4，S4-006）决策/研究日志与偏差提示**（M）：`data/daily/journal.jsonl`；不涉及真实资金；规则型提示（追涨标签、计划缺失、情绪极端且理由为空等）；导出。
+- **M5（4.5，S4-007 + S4-008）学习任务与进度 + 数据导出与备份**（S–M）：第一周任务清单/自测记录/概念卡已读；`settings` 页「数据备份与恢复」导出/导入（merge/replace，非法条目 `skipped`）。
+
+### Phase 5 深水区（约 4 批，M–L；⏸ 衍生品暂缓，基金真实净值留作后续）
+
+> 2026-12-20 用户决定：债券/互换/期权/期货等衍生品暂缓；真实基金净值/ETF 折溢价不阻塞 Phase 4。
+
+- **5.1** 基金真实净值替换演示 + ETF 折溢价/跟踪误差 + 基金对比。
+- **5.2** 可转债专题、期货基差/展期。
+- **5.3** 期权 T 型报价/IV/Greeks。
+- **5.4** 港股美股与宏观日历。
+
+### Phase 6 平台与 AI（约 2–3 批，M–L）
+
+- 打包安装包、数据迁移、诊断包、性能基线、无障碍。
+- 可溯源 AI 助手（引用本地数据、自然语言选股转可复现条件、复盘草稿）。
+
+---
+
+## 5. 交付进展记录
+
+### 2026-12-20 · Phase 4 M5 学习任务与进度 + 数据导出与备份上线（S4-007 + S4-008，D-051）
+
+- **后端学习进度**：新增 `backend/tradegame_backend/daily/learning.py`（`LearningService(settings)`，挂 `AppServices.learning`）：本地 `data/daily/learning_progress.json`；`GET/PATCH /api/daily/learning/progress`（`LearningProgressUpdateRequest` 四数组均可选；`model_fields_set` 局部更新、数组整体替换；任务 `week1-day1..6`、题目 `slug#qN`、answer ≤2000、attempts 0–10000、ID 正则与去重、非法 `ServiceError` 400；容忍损坏文件）；返回 `task_ids/counts/note`；`export_data/import_data` 供备份。
+- **后端备份**：新增 `backend/tradegame_backend/daily/backup.py`（`BackupService`，挂 `AppServices.backup`，注入总部各服务与 `ExperimentService`）：`GET /api/daily/backup/export?include_experiments=false` 生成 `tradegame-backup` v1 JSON（watchlist/alerts/screener/reviews/journal/learning + 可选 experiments）并返回下载内容/计数/大小；`POST /api/daily/backup/import`（`BackupImportRequest`）先校验结构（400 不改数据），按自选→预警→筛选→复盘→日志→学习→实验顺序 merge/replace 导入，非法项进 `skipped`，replace 某分区全部无效时保留原分区，merge 冲突跳过，复盘写 JSON+MD，实验档案重写 JSON 并渲染/降级写 MD；各服务新增 `export_data/import_data`（Alert/Screener/Review/Journal/Learning/Experiment 辅助）。
+- **前端学习中心**：`LearningProgressPanel.tsx`（章节/概念/任务百分比+自测自评计数、第一周 6 任务清单勾选与页面跳转、清空确认）；`ChapterQuiz.tsx`（解析 `## 自测题`/`### 参考答案`、写答案提交→参考答案→自评答对/答错、只查看不记录、行内 Markdown 渲染）；`LearnPage.tsx` 加载后端进度、旧 `tg.learn.progress.v1` 一次性合并迁移并移除、局部 PATCH、错误重试/回退；`GlossaryView.tsx` 词条「标记已读/已读」与已读 N/55；`types.ts` 增 `Learning*`。
+- **前端设置备份**：新增 `src/components/settings/BackupPanel.tsx` 接入 `SettingsPage.tsx`：导出（可选实验档案）显示文件名/大小/包含分区；选文件本地校验（≤20MB、format/version/sections）→核对预览（文件名/大小/导出时间/分区计数）；merge/replace 分段说明、replace 警示与二次确认；导入结果显示已处理分区/导入后计数/警告/跳过明细；错误与信息 banner；路线图更新为 M1–M5 完成、后续需确认项；本地存储说明补 `journal.jsonl`、`learning_progress.json`。
+- **词典/教程/文档**：`glossary.ts` 新增 `learning-progress`（日常与复盘）与 `data-backup`（数据与合规），共 **55 条**；更新 daily-review/decision-journal 过期说明；教程 00 首页/学习中心/设置行、第一周六个任务表、进度与自测说明同步；新建/更新 D-051、`technical-design.md` 3.47、`work-items.md` S4-007/S4-008、`daily-loop-plan.md`、`route-design.md`、`AGENTS.md`、README 与产品文档计数。
+- **验证与实测**：新增 `backend/tests/test_daily_learning_backup.py` 3 项（学习进度 13 组非法 400 + 局部更新/去重/排序/空数组/落盘重启；备份含实验档案导出/清空后 replace 恢复/11 项计数与 MD 恢复；merge 合并/冲突跳过/非法项 skipped/畸形备份 400 不改旧数据）；全量 pytest **74 passed**；`npm run build:ui` 通过。Electron 真实数据实测：学习中心进度面板/6 任务/勾选落盘；`00-start-here` 4 道自测题提交→参考答案→自评答对（attempts=1、correct=true）、第 2 题只查看不记录、章节已读；概念词典 55 条标记 1 条已读；旧 localStorage 注入后刷新迁移为 2 章已读且旧键移除；设置页导出 `tradegame-backup-20261220-114730.json`（123.5 KB），无效文件本地拦截；合并导入 learning-only 备份后任务变 day1+day2；通过 UI 以 replace 恢复原备份（二次确认）后全部计数与原备份一致（自选 5/预警 1/关注池 0/方案 0/复盘 1/日志 0/学习 0/实验档案 11，11 个 JSON+MD 均在）；全程 0 控制台错误 / 0 ≥400 请求；测试后状态已恢复原样（Electron 停在 `#/learn` 空进度状态）。
+
+### 2026-12-20 · Phase 4 M4 决策/研究日志与规则型偏差提示上线（S4-006，D-050）+ 文档/路线图文案刷新
+
+- **后端**：新增 `backend/tradegame_backend/daily/journal.py`（`JournalService(settings)`，挂 `AppServices.journal`；`compute_journal_tips`、`TIP_RULES`）：本地 `data/daily/journal.jsonl`（每行一条 JSON；新增追加，修改/删除原子重写；读取跳过损坏行并容忍缺字段）；3 类条目 `note/trade_review/decision`；校验日期（≤今天，创建留空取今天）、标题 1–80、正文 ≤10000、情绪 1–5 整数或空、是否按计划 bool 或空、标签 ≤12 个每个 ≤20 字去重，非法 `ServiceError` 400、不存在/非法 ID 404；更新局部合并，仅实际变化累计 `edit_count`；**不记录真实资金/持仓/账号，不接券商**。
+- **规则型提示（5 条公开规则，无评分/排名/评判）**：`chasing_streak`（连续 ≥3 条标签含「追涨」）、`high_emotion_no_reason`（决策/交易复盘情绪=5 且正文去空白 <10 字）、`plan_not_followed`（标注按计划中「否」≥2）、`missing_exit_plan`（决策/交易复盘标题+正文+标签未含 止损/止盈/退出条件/卖出条件/离场条件）、`frequent_edits`（单条修改 ≥3 次）；每条输出 `{rule,title,message,basis,hit_count,entries[≤8]}` 并公开规则依据；列表 `note` 明示非评分/非评判/不排名/不构成投资建议。
+- **API**：`GET/POST /api/daily/journal/entries`、`PUT/DELETE /api/daily/journal/entries/{entry_id}`、`GET /api/daily/journal/export?format=markdown|md|json`（Markdown 含日志全文与规则提示及免责声明，JSON 含 entries/tips/tip_rules；非法格式 400）；`schemas.py` 新增 `JournalEntryRequest/JournalEntryUpdateRequest`。
+- **前端**：新增 `src/components/daily/JournalCenter.tsx`，挂 `DailyPage` 第四页签「决策日志」（`#/daily?tab=journal`；`App.tsx` 解析 `review|alerts|screener|journal`）：只读声明、工具条（写一条记录/刷新/计数）、新建/编辑表单（`noValidate` + 客户端校验；日期/类型/标题/正文/情绪/是否按计划/标签）、类型筛选时间线（编辑/删除二次确认、修改次数、按计划徽标）、侧栏可复盘提示（命中数/消息/规则依据/命中日志/折叠全部 5 条规则）、导出 Markdown/JSON Blob 下载、词典链接；`types.ts` 增 `Journal*`；词典新增 `decision-journal`（共 53 条，`09-experiment-template`）；样式 `.journal-*`；`CommandPalette` 日常项副标题/关键词与 `DailyPage` 副标题/口径按钮同步。
+- **测试与实测**：新增 `backend/tests/test_daily_journal.py` 3 项；全量 pytest **71 passed**；`npm run build:ui` 通过。Electron CDP（9333，真实模式）实测：`#/daily?tab=journal` 四页签与空状态；空标题提交被客户端校验拦截；新建追涨笔记后经 API 补充连续追涨/高情绪空正文/未按计划/无退出条件记录 → 刷新后 5 条时间线、4 条规则提示（连续追涨、高情绪理由不足、未按计划偏多、未提及退出条件）与 5 条规则清单；类型筛选决策记录 1 条；编辑正文后提示「日志已更新」且显示修改 1 次；导出 `journal-20261220-113016.md` 成功；新建并删除临时记录（确认框）成功；侧栏词典按钮跳转 `#/learn/glossary/decision-journal`；刷新后 5 条与 4 条提示持久化；清理测试日志后回到空列表；全程 **0 控制台错误 / 0 ≥400 请求**。
+- **顺带修正过期文案**：`SettingsPage.tsx` 路线图更新为 M1–M4 已完成、M5 下一批，概念词典 51→53 条；`FundsPage.tsx` 标题改为“基金模块后续方向（已按 2026-12-20 规划暂缓）”；`LabPage.tsx` 底部路线图将已上线的「因子分组检验」标为已上线并可跳转因子检验、期权波动率标为暂缓（衍生品暂缓）；同步修复 docs/README/AGENTS/教程/词典计数。
+- **下一步**：M5 学习任务与进度（S4-007）+ 数据导出与备份（S4-008）。
+
+### 2026-12-20 · 全系统巡检（D-049）+ Phase 4 M3 条件选股上线（S4-001，D-048）
+
+- **全系统巡检**（详见 `docs/product/system-audit-2026-12-20.md`）：68 项 pytest、`build:ui`、93 处前端 API 调用与 86 条后端路由静态匹配、词条/教程链接校验、离线 36 个 GET 端点冒烟、Electron 全站页面/页签/全局搜索/快捷键巡检；修复 2 处 glossary docSlug 坏链、设置页过期路线图与基金暂缓文案、预警表单 HTML5 stepMismatch、自选行预警预填竞态、复盘旧日期 404 噪声、文档过期状态；主线对齐确认，无偏离。
+- **M3 后端**：新增 `backend/tradegame_backend/daily/screener.py`（`ScreenerService`，挂 `AppServices.screener`）：`FIELDS` 7 快照字段、`OPS` 5 运算符（> >= < <= between）、`POOLS` 全部自选/自选分组/手动关注池（板块成分 P1 禁用）；`GET /api/daily/screener/fields`、`GET/POST /api/daily/screener/pool`（≤100、add/remove/clear + skipped）、`POST /api/daily/screener/run`（1–8 AND 条件、缺失字段/无快照进 skipped、排序缺失置底、limit 1–100、结构化 hit_reasons 与 fields 可复算、coverage_note/caveats/data_meta）、`GET/POST /api/daily/screener/presets`、`DELETE /api/daily/screener/presets/{preset_id}`（≤30）；本地 `data/daily/screener_pool.json`、`screener_presets.json`。`SituationService.watchlist_payload` 演示报价补确定性换手率/股票 PE；新增 `backend/tests/test_daily_screener.py` 3 项。
+- **M3 前端**：`DailyPage` 新增第三页签「条件选股」（`#/daily?tab=screener`）；`ScreenerCenter.tsx` 含免责声明、候选池（P1 禁用说明）、1–8 条件构建、排序/条数、结果摘要/来源/演示警示/结果表（命中原因 chips + fields 原始值 + 加入自选/关注池/送入实验室/名称跳详情）、跳过明细、口径折叠；侧栏手动关注池管理、筛选方案保存载入删除、字段口径与词典链接；`App.tsx` 解析 tab=screener；`types.ts` 增 `Screener*`；词典新增 `screener`（52 条）；`CommandPalette` 日常关键词；CSS `.screener-*`（修正排序行/条件行布局）。
+- **验证**：`pytest` **68 passed**；`npm run build:ui` 通过；Electron 真实数据实测（2026-12-20 休市）：默认涨跌幅≥0 命中 2/5、PE>0 命中 2 股票且 3 ETF 进跳过明细、between 校验拦截、自选分组池 5/5、手动关注池搜索添加 600519 后 1/1、加入自选/关注池/送入实验室/名称跳详情、方案保存载入删除、清空关注池后运行前端拦截；全站巡检 0 控制台错误 / 0 ≥400 请求。
+- **下一步**：M4 决策/研究日志与规则型偏差提示（S4-006）→ M5 学习任务与进度（S4-007）+ 数据导出与备份（S4-008）。
+
+### 2026-12-20 · Phase 4 M2 观察池规则与预警中心上线（S4-003 + S4-002，D-047）
+
+- **后端**：新增 `backend/tradegame_backend/daily/alerts.py`（`AlertService`，挂 `AppServices.alerts`）：8 类规则（价格上下 / 涨跌幅上下 / 振幅 / 量比 / 新公告 / 快讯关键词）、完整校验、局部更新、启停/删除、评估（批量快照、缺失字段跳过不伪造、公告/快讯首次基线+新条目去重、同规则同标的冷却持久化、日志上限 1000）、日志筛选/已读/清空、桌面通知设置、轻量 status；数据落 `data/daily/alerts.json` 与 `data/daily/alert_log.json`。`TencentProvider` A 股报价新增量比字段；`SituationService.watchlist_payload` 增补 prev_close/open/high/low/amplitude/volume_ratio/limit_up/limit_down（演示模式确定性生成）。`DailyReviewService._build_alerts` 改读本机规则与今日触发日志（不再占位）；新增 9 个 `/api/daily/alerts/*` 端点与对应 schema；`test_daily_review.py` 同步更新。
+- **前端**：`DailyPage` 支持 `?tab=review|alerts` 与 `?symbol=`，新增「预警中心」页签 `src/components/daily/AlertsCenter.tsx`（规则表单/列表/启停/编辑/删除、立即评估与跳过明细、日志筛选/已读/清空、桌面通知开关默认关、说明与词典链接）；`src/hooks/useAlertMonitor.ts` 在 `App.tsx` 挂载：仅页面可见且交易时段每 25 秒自动评估，应用内 `.alert-toast` + 侧栏「日常」未读 badge + 可选系统通知；态势全景标题「预警中心」按钮与 `SituationPage`/`WatchlistLivePanel` 预警计数、行内规则标记与行铃铛预填；`api/client.ts` 增 `put`；`types.ts` 增预警类型；词典新增 `alert-rule`（51 条）；`styles.css` 追加 `.alerts-*`/`.alert-toast`/`.nav-badge` 等样式。
+- **测试与实测**：新增 `backend/tests/test_daily_alerts.py` 4 项（规则校验/CRUD/设置、触发与冷却/日志/状态、缺失字段跳过/公告快讯基线去重、日志截断与重启持久化）；`npm run build:ui` 通过；全量 pytest **65 passed**。Electron 真实数据实测：自选行铃铛预填「贵州茅台 sh.600519」；创建价格≥0.001 测试规则→评估触发 1 条（最新价 4.078、涨跌幅 +0.22%、振幅 1.16%、量比 3.30、腾讯行情、2026-12-18，休市说明）；再次评估冷却抑制 1 条；停用后启用 0 条；编辑/删除、自选分组规则、桌面通知开/关、清空日志均正常；留下示例规则「贵州茅台价格关注（示例）」（≤500 元）并在全景显示「预警 1 条」/茅台行「预警 1」；词典 `alert-rule` 51 条；复盘草稿预警章节显示启用规则数；拦截 status 模拟交易中验证 25 秒自动轮询 + toast + 跳转预警中心（测试后删除临时规则并清空日志），无控制台错误/无 4xx/5xx。
+- **下一步**：M3 条件选股（S4-001）→ M4 决策/研究日志（S4-006）→ M5 学习进度与备份（S4-007/S4-008）。
+
+### 2026-12-20 · Phase 4 M1 每日复盘草稿上线（S4-005，D-046）
+
+- **后端**：新增 `backend/tradegame_backend/daily/store.py`（原子写）与 `daily/review.py`（`DailyReviewService`，挂 `AppServices.daily_review`）；`Settings.daily_dir` / `daily_reviews_dir`；API `GET /api/daily/review/draft?date=`、`POST /api/daily/review/save`、`GET /api/daily/review/list?limit=`、`GET|DELETE /api/daily/review/{date}`；固定 8 章节（指数快照 / 广度与温度 / 板块主线 / 资金流估算 / 自选与观察池 / 预警触发占位 / 公告与快讯 / 实验档案与学习占位），每节独立异常隔离并带来源/时间/演示/状态；自动章节与手写 `my_notes` 分离，保存写入 `data/daily/reviews/YYYY-MM-DD.json|md`。
+- **前端**：新增 `src/pages/DailyPage.tsx` 与 `#/daily` 一级入口「日常」（导航 8 项，`G+1..8`）；态势全景顶部「今日复盘」按钮与底部链接；`CommandPalette` 新增日常页；`types.ts` 同步类型；`styles.css` 新增 `.daily-*` 样式；词典新增分类「日常与复盘」与 `daily-review`（共 50 条）；页面支持日期选择、生成/刷新（保留手写）、保存、复制 Markdown、导出 `.md`、历史载入、二次确认删除、折叠局限与完整预览、逐节来源/降级/演示徽标。
+- **测试与实测**：新增 `backend/tests/test_daily_review.py` 3 项（demo 草稿、保存/列表/读取/删除/校验、故障降级），全量 pytest **61 passed**；`npm run build:ui` 通过。Electron 真实数据（2026-12-20 休市，数据交易日 2026-12-18）：8 节渲染，指数/广度/自选/公告快讯为真实源，板块部分降级（行业→新浪备用源，概念/地区→演示数据），资金流因东财限流回退演示并标注；手写记录刷新保留、保存落盘、刷新自动载入、旧日期 2025-01-02 草稿提示不回溯并保存/删除、复制成功、`daily-review` 词典链接与 `Ctrl+K`「每日复盘」命中、`?` 显示 G+1–8，无控制台错误/无 4xx/5xx。
+- **下一步**：M2 观察池规则与预警中心（S4-003 + S4-002）→ M3 条件选股（S4-001）→ M4 决策/研究日志（S4-006）→ M5 学习进度与备份（S4-007/S4-008）。
+
+### 2026-12-20 · 学习中心 2.0：课程与概念词典整合 + 10 章教程系统扩容（D-045）
+
+- **问题**：学习中心（教程）与口径词典分成两个教学入口，教程偏短（多数 1.4k–3k 字），词典反而更丰富，缺乏体系化。
+- **改动**：侧边栏合并为唯一「学习中心」（7 项导航，`G+1..7`）；`LearnPage` 重构为课程总览（Hero 统计 / 5 阶段学习路径 / 章节卡片 / 进度 / 速查）+ 章节阅读器（课程侧栏、本章目录锚点、正文、已读标记、上一章/下一章）+ 概念词典页签（`GlossaryView`，49 词条搜索/分类/目录/焦点/延伸阅读，旧 `#/glossary/:id` 兼容）；`localStorage` 本机已读进度；`Ctrl+K` 增加「概念」结果组；`ShortcutHelp`/`GlossaryLink` 同步新路由。10 章教程扩容至约 4.7k–11k 字/章（约 75k 字、147 分钟），统一含学习目标/核心概念/软件动手/常见误区/自测题+参考答案/下一步；修正第 5 章练习排版并补答案。
+- **验证**：`npm run build:ui` 通过；pytest 58 passed；Electron 实测总览/阅读器/目录滚动/已读标记持久化与清空/词典搜索与焦点/旧路由兼容/命令面板概念搜索/帮助弹窗/行情 `GlossaryLink` 跳转，无控制台错误/无 4xx/5xx。
+- **局限**：进度仅本机 `localStorage`（M5 S4-007 接入后端再迁移合并）；自测题为静态参考答案非交互作答；教程需随规则/功能更新人工维护。
+
+### 2026-12-20 · Phase 4 日常闭环规划基线落盘（D-044，无代码改动）
+
+- **方向**：用户决定衍生品（bond/swap/option/future）暂不做，下一阶段从日常闭环（选股 · 预警 · 复盘）做起。
+- **产出**：新增 `docs/product/daily-loop-plan.md` 作为 Phase 4 唯一主设计依据（范围边界/明确不做/每日闭环/原则/现有能力盘点/架构与本地存储/API 契约/前端信息架构/ M1–M5 里程碑与验收/风险/测试/待确认默认建议）；同步 `decisions.md` D-044、`route-design.md` Phase 4 与待讨论问题、`work-items.md`（S4-001~S4-008 状态/验收、S4-004 暂缓、Phase 5 暂缓、Next 5）、`implementation-plan.md`（Phase 3 标记已完成、Phase 4 拆为 M1–M5）、`technical-design.md` 3.41、`AGENTS.md`、`README.md`、`docs/product/README.md`。
+- **待确认默认项**：S4-004 纸面组合暂缓；桌面通知可选默认关、应用关闭不监控；选股 v1 限候选池不做全市场；复盘保存 `data/daily/reviews/`；真实基金净值/ETF 折溢价延后。
+- **下一步**：M1 每日复盘草稿（S4-005）→ M2 预警（S4-003/S4-002）→ M3 条件选股（S4-001）→ M4 日志（S4-006）→ M5 学习进度/备份（S4-007/S4-008）。
+
+### 2026-12-19 · Phase 1 初版（1.0–1.3 核心 + 1.4 部分）
+
+- **已完成**：SituationPage「态势全景」替换旧总览；8 指数顶部资产条；上证/深证/创业板分时三联（均价线、量柱、hover 联动）；市场广度与温度（真实行情统计，仓位温度公式公开）；行业/概念/地区板块主线（东财 clist，限流时行业回退新浪行业源）+ 板块详情简页；异动雷达（涨速/5分钟涨跌/成交额）+ 资金流今日排行（限流时回退演示并标注）；自选实时快照/迷你走势/增删；7×24 快讯 + 自选公告；全局 `Ctrl+K` 搜索；`?` 口径说明；数据溯源组件；市场状态/交易时段轮询；演示兜底；自定义 K 线趋势应用图标（Electron + favicon）。
+- **实测结果**：Electron 启动后六区全部为真实数据（行业/异动走了新浪备用源），无控制台错误；板块行→`#/sector/new_zzhy`（造纸行业，20 只成分）；异动行→动态标的详情（`#/market/bj.920097` N泓毅）；Ctrl+K 搜“茅台”回车进入贵州茅台；自选新增/移除正常；`pytest` 14 项通过。
+- **追加（2026-12-19 晚些）**：全市场**代码 / 中文名 / 拼音首字母搜索**上线（键盘宝式）：后端 `/api/instruments?q=` 合并本地拼音表与腾讯 smartbox（gzmt→贵州茅台、wly→五粮液、zsyh→招商银行、pfyh→浦发银行、hs300→沪深300/300ETF、600519/茅台均命中）；前端 Ctrl+K 命令面板、侧边栏搜索、全景页“搜索股票”按钮、行情搜索、自选添加搜索全部可用；结果展示 `代码 · 拼音`，动态标的详情可正常解析名称；中证1000 指数补入本地目录（指数条与目录 8 个）。
+- **再追加（用户反馈“搜不到范式智能”）**：范式智能为港股 06682.HK（A 股仅处拟回 A 辅导备案阶段），此前被 HK 过滤；S1-022 落地**港股主板检索与基础行情**：`范式智能/fszn/06682 → hk.06682`、`腾讯控股/txkg`、`阿里巴巴-W/albbw`、`盈富基金 → hk.02800（ETF · 港股基金）`；快照/分时/日线（qfq/hfq/不复权，历史自 2018 或上市日）走腾讯行情，详情页标注港元计价，自选显示港元成交额；回测与 Lab 对比对港股显式拒绝；美股/窝轮/人民币柜台仍不支持。pytest 15 项通过，Electron 实测通过。
+- **2026-12-19 晚（用户建议“中文加上对应的拼音搜索”）**：S1-023 本地目录完整拼音（`_PINYIN_FULL` 覆盖 38 个本地标的，`guizhoumaotai`、`hushen300`、`yifangdaxiaofei`、`tianhonghushen300`、`yifangdaxiaofei` 等）与空格分词混合检索（`茅台 gzmt`）；离线/演示模式与在线一致；`test_catalog_pinyin_coverage` 保证覆盖，pytest 16 项通过。
+- **同日续：Phase 1 收尾完成 S1-017 / S1-015，并启动 Phase 2 首项 S2-003（部分）**：新增 `#/glossary` 口径词典页（29 词条，搜索/分类/目录/`#/glossary/:id` 高亮）与 6 面板 `?` + 行情页直达链接；`?` 快捷键帮助弹窗、`G`+数字（1–8）页面切换、侧边栏帮助按钮；行情页新增浏览器端技术指标 BOLL(20,2) 主图叠加与 MACD(12,26,9)/KDJ(9,3,3)/RSI(6/12/24) 副图、指标切换、tooltip 读数、公式说明条与词典词条；Electron 实测通过且无控制台错误。S1-018 因东财 `clist/get` 仍限流（实测 industry/concept/region/资金流/3日/5日均 RemoteDisconnected）暂缓，待网络恢复后评估备用源。
+- **继续 Phase 2：S2-001 详情 tab 壳 + S2-002 盘口/分时成交初版**：`MarketPage` 新增 `K 线与指标` / `分时盘口` tab；新增 `GET /api/market/tape/{symbol}`（`SituationService.get_tape`、腾讯快照 5 档 + 腾讯分时成交明细分页解析）；`TapePanel` 展示分时大图、A 股股票/ETF 五档盘口（卖五→买五、挂单量条形、买卖盘合计）、最近 40 笔分时成交（时间/价/量/额/方向，过滤 15:00 后盘后交易）；指数/港股显示“不提供盘口/逐笔”的说明并保留分时；交易中轮询 6s/15s、休市不轮询；词典新增 `order-book`/`trades`（共 29 条）；pytest 18 项通过，Electron 实测贵州茅台盘口+成交明细正常、无控制台错误。东财 `push2` 的 `details/clist` 实测仍限流，未采用；腾讯分钟 K 接口 `web3.ifzq.gtimg.cn` 本轮连接失败，分钟 K 留待后续。
+- **分钟 K 接入（S2-003 剩余之一）**：改用 `https://ifzq.gtimg.cn/appstock/app/kline/mkline`（`web.ifzq` 会 301 到不可达的 `web3`）；`TencentProvider.get_minute_kline` + `KlineService._get_minute_kline` + `DemoProvider.get_minute_kline`；`MarketPage` 周期新增 1/5/15/30/60 分钟（A 股股票/ETF/指数各 320 根、不复权、隐藏区间/复权、x 轴 MM-DD HH:MM、指标可叠加）；港股禁用分钟按钮并在切换时自动回日 K（后端对 `hk.` 分钟 K 返回 400 明确说明）；pytest 19 项通过；Electron 实测各分钟周期与港股切换无控制台错误。东财 `fflow/daykline` 本轮仅首次探测成功、随后多次 `RemoteDisconnected`，暂不作为 S2-004 依赖。
+- **资讯公告 tab（S2-006 部分）**：新增 `GET /api/instruments/{symbol}/disclosures?limit=15`（`SituationService.get_disclosures`：复用东财公告缓存 + 新浪 7×24 缓存，`filter_news_items` 按名称/代码关键词匹配最近 50 条快讯并明示扫描/匹配数）；`MarketPage` 第三个 tab「资讯公告」由 `DisclosurePanel` 渲染两栏（公告与披露 = 事实；相关快讯 = 媒体线索），分栏来源徽标/演示/缓存标记，指数/ETF/港股无公告说明、快讯 0 条提示；`news` 词条补充说明；pytest 21 项通过；Electron 实测贵州茅台公告 15 条、宁德时代公告 15 条、沪深300/范式智能空态说明正常、无控制台错误。研报分区与全量资讯检索待后续；东财 `push2` 类接口仍限流，未采用。
+- **S2-003 完成：WR / CCI / DMI + 指标参数自定义（D-019）**：`src/lib/indicators.ts` 增补 `wr(10)`、`cci(14)`、`dmi(14,6)`，`rsiSet` 支持自定义三条周期；新增 `INDICATOR_PARAM_DEFS`/`defaultIndicatorParams()`/`indicatorNote(indicator, params)`，`MarketPage` 指标栏可编辑全部 7 个指标参数（钳制、取整、MACD 强制 slow>fast、恢复默认），说明条按实际参数动态生成；词典新增 `wr`/`cci`/`dmi`（共 32 条）；Electron 实测 7 指标切换、MACD 6/26/9 与 30/31/9 自动修正、BOLL 倍数 2.5、恢复默认、DMI tooltip 显示 `+DI/-DI/ADX`，无控制台错误；S2-003 标记 ✅ 已完成。
+- **S2-007 部分：板块详情页统计升级（D-020）**：新浪行业备用源 `get_sector` 改拉取最多 100 只成分股（总数已知时截断到总数），新增 `get_industry_count`、`lead_stock`、`members_total/members_partial`、`SituationService.sector_stats`（上涨/下跌/平盘、平均涨跌幅、合计成交额、basis/partial）；`SectorPage` 6 格统计 + 统计口径说明行 + 市盈率列 + 领涨徽标 + 领涨股点击 + 词典链接；来源标「新浪财经（备用源）」；实测造纸行业 24/24 只、涨 11/跌 7/平 6、平均 +0.56%、合计成交额 65.53 亿、领涨顺灏股份，点击进入 `#/market/sz.002565`；pytest 23 项通过；概念/题材真实源仍待东财 `clist` 恢复，关联 ETF 等留后续。
+- **S2-008 部分：观察池分组 / 标签 / 备注 / 导入导出（D-021）**：`data/watchlist.json` 兼容扩展 `meta`；`PATCH /api/watchlist/{symbol}`、`GET /api/watchlist/export`、`POST /api/watchlist/import`（merge/replace）上线；自选面板新增分组筛选 chips、行内编辑（分组/标签/备注）、导入（JSON 文件）导出按钮；`SituationService.watchlist_payload` 在行情缓存后叠加元数据并返回 `groups`；pytest 24 项通过；Electron 实测编辑→筛选→导出→导入→清理全流程正常、无控制台错误。未做：拖拽排序、分组管理、批量多选、关联公告/异动聚合。
+- **S2-009 部分 + S2-001 面包屑（D-022）**：板块页新增“同业对比（展示成分股）”（PE 中位数剔除 ≤0/缺失并标注有效样本数、换手率中位数、成交额中位数、展示中领涨/最弱可点击、partial 选择偏差提示）与列头排序（最新价/涨跌幅/成交额/换手率/市盈率，升降切换、缺失值置底、领涨徽标跟随真实领涨股）；新增板块页面包屑；词典 `pe-turnover` 同步；Electron 实测造纸行业 PE 中位数 30.40（16/24）、涨跌幅/PE 排序与徽标正常、无控制台错误；财务摘要与同指数对比组待 S2-005 数据源。
+- **S2-001 完成：详情 tab 深链 + 行情页面包屑（D-023）**：`MarketPage` 接收 `tab` prop 并与 hash query 双向同步（`?tab=tape|disclosures`，K 线清除 query），刷新/直达保持 tab；行情页加面包屑 `态势全景 / 行情 / 名称`；自选行新增「查看分时盘口」快捷按钮直达 `?tab=tape`；Electron 实测深链、切换、刷新保持、自选直达、面包屑返回全部正常，无控制台错误；S2-001 标记 ✅ 已完成（基金保留独立页，期货待 Phase 5）。
+- **Phase 3 Lab UI 收尾：参数热力图与送入实验室（S3-008，D-043）**：`App.tsx` lab 路由解析 `tab`/`symbols` 并以 key 传入 `LabPage initialTab/initialSymbols`；`AttributionPanel` 支持 `initialSymbols` 预填（截断 6 个）。入口：`MarketPage` 按钮「送入实验室」、`WatchlistLivePanel` 行图标按钮、`SectorPage`「领涨股送入实验室」→ `/lab?tab=attribution&symbols=…`。`StrategyLabPanel` 增 `heatmapMetric` 与 `validationHeatmapOption`（`validation.grid_results` 构建回看×持有热力图，绿→灰→红，tooltip 年化/夏普/回撤/换手/期数/全样本最佳，label 显示指标），插入 OOS 净值与逐折表之间，含指标 seg 与全样本警示 footnote。验证：`npm run build:ui` 通过、pytest 58 项通过；Electron 实测行情详情 sh.600519→归因页签/贵州茅台 chip、自选行 5 个图标（首行 sh.510300→沪深300ETF chip）、`#/lab?tab=strategies` 重挂载、ETF 动量轮动验证面板热力图三分节切换（年化/夏普/最大回撤）canvas 正常，无控制台错误/4xx。修复：LabPage 原先不随 query prop 更新页签，增加路由 key 重挂载。
+
+- **Phase 3 多因子合成 IC 加权（S3-002 扩展，D-042）**：`factors.py` 新增 `build_ic_weighted_composite` 与 `_component_ic_periods`（共同 lookback 覆盖取各成分逐期 IC；按 as-of 仅用 exit_date ≤ 日期 的已实现 IC，近 N 期均值、负值截断、≥3 期，预热/全≤0 等权回退；`weights_history`）；`run_composite_analysis(..., weight_mode, ic_lookback_periods)` 支持 equal/custom/ic，ic 模式主帧与验证各调仓周期分别重建并（如有）中性化；`composite` 增 `weights_history/ic_lookback_periods/min_ic_periods/weight_note`，名称「多因子合成（n 因子 IC 加权）」；API/`save_composite`/Markdown 透传（各期平均权重行）。前端 `FactorLabPanel` 加权方式三段（等权/自定义权重/IC 加权）+ IC 回看期数（近 3/6/12 期）+ 合成盒 IC 口径/权重历史 `<details>` 表；`types.ts` 同步；词典 `factor-composite` 更新。pytest 58 项通过（`test_ic_weighted_composite_unit` 预热/截断/未来 exit 忽略/全负回退/窗口截断；`test_factor_composite_and_correlation_demo` 扩展 IC 端点/组合/档案/校验）。真实 `hs300_sample`：`vol+turn` IC 权重 0.0464（t 0.57）多空净 −9.20%（等权 0.0353/−13.71%）、OOS 0.3372/+70.25%、滚动 0.0565/+5.27%、11 期预热、平均权重 65%/35%；`ep+bp+roe` IC 权重 0.0171（0.43）−9.28%、OOS 0.0731/+4.60%、滚动 0.0268/−6.65%；`mom+rev5+ep` IC −0.0547（−0.87）−12.58%、滚动 +0.044/+36.13%；`ep+bp+roe` IC+正交化 0.0128（0.27）−9.53%；IC+正交化+中性化 0.0307（0.76）+13.83% 但 holdout OOS −14.02%、滚动 −5.88%（6 警告）；全部 |t|<1.96，单次 5–8.6 秒。Electron 实测 IC 加权模式（权重历史 22 行、chips 71.6%/28.4%、IC −0.035/多空 −10.64%）、保存 `exp-20261220-092600-3d80f4`，无控制台错误/4xx。
+
+- **Phase 3 事件研究接入实验档案（S3-007 / S3-006 补全，D-041）**：`ExperimentService` 增 `event_study` 依赖与 `save_event(universe, event_type, title, note)`（kind=`event`、request `{universe, event_type}`、summary 含事件/有效事件/候选/边界跳过/5 窗 label·mean·t·win_rate/PIT 财务版本）；`POST /api/lab/experiments/event`（`ExperimentEventRequest`）；`list kind` 增 `event`；`_render_event_markdown`（事件窗统计、逐日 AR 时间线、分年度、分组对照、事件样本明细前 15、局限、复现）；前端 `EventStudyPanel` 保存面板与 `saveEventExperiment()`、`ExperimentArchivePanel`「事件研究（N）」筛选/卡片摘要/详情（4 卡 + 5 行窗口表 + caveats + Markdown，`plainPct` 胜率）；`types.ts` kind 联合增 `event`。pytest 57 项通过（`test_event_experiment_archive_demo` 缺财务 400、保存/摘要/5 窗/财务版本、列表计数、Markdown 各节与 `POST /api/lab/events/study`、涨停事件、未知事件 400、非法 kind 400、删除）。真实 `hs300_sample` 保存 `exp-20261220-091734-e0dc63`（213 事件，[0,+1] +0.21%/t 1.00/胜率 52%，MD 六节）；Electron 实测事件研究保存、档案筛选（全部 10 / 因子 4 / 归因 1 / 策略 4 / 事件 1）、卡片摘要、详情 4 卡与 5 行表、胜率 52%、Markdown 折叠，无控制台错误/4xx。
+
+- **Phase 3 规则化网格交易（S3-003 扩展，D-040）**：`strategies.py` 新增 `grid` 策略、`grid_band`、`_run_grid`；参考价=首日开盘价、`base` 底仓 + 现金、`buy_lot_cash=(1−base)/levels`、`sell_lot_units=base_units/levels`；只用日线开盘价、每日最多 1 格、跳空跨格后续逐日补执行、每日收盘盯市；`grid` 摘要 + `grid_trades` + 0–50 bps 成本敏感性行（含成交笔数、期末净值）+ 不可用滚动前推说明；`StrategyRunRequest` 增 `grid_symbol/grid_step_pct/grid_levels/base_fraction` 经 API/`save_strategy` 写 request；`_strategy_summary.grid`、`_render_grid_markdown`。前端 `StrategyLabPanel` 第 5 策略卡、grid 侧栏（标的/步长/格数/底仓/年限）、`GridResultView`（6 卡、日盯市净值 vs 基准 ECharts、成本敏感性表、`<details>` 成交明细、不可用说明、保存面板、词典 `grid-trading` 共 49 条）；`types.ts` 增 `StrategyGridSummary/StrategyGridTrade`。pytest 56 项通过（`test_grid_engine_synthetic` 假 60 日行情精确 8 笔成交/跳空补卖/份额与现金手算/成本单调；`test_strategy_grid_demo` 端点/校验/档案/删除；5 策略断言更新）。真实 ETF 实测：沪深300ETF 2y 5%/8/50%：89 笔、年化 +4.73%、波动 5.32%、夏普 0.89、回撤 −5.57%，基准年化 +3.45%、回撤 −22.24%，超额 +1.28%；3%/10 134 笔 3.56%、10%/6 56 笔 5.09%、5%/8/30% 76 笔 4.05%（回撤 −20.77%）；黄金ETF 5%/8/50%：40 笔 +5.30% vs 基准 +13.52%（超额 −8.22%，越上界 263 天、期末仓位 16%）；1y 沪深300 −3.88% vs 基准 −9.89%。Electron 实测网格侧栏默认 5%/8/50%/2y、结果 6 卡（+4.73%/+1.28%/波动 5.32%/回撤 −5.57%/89 笔/仓位 22%）、净值图、6 行成本表、89 行成交明细、8 条说明、5 个词典链接，保存 `exp-20261220-033916-cb042e`，无控制台错误/4xx。
+
+- **Phase 3 多因子合成自定义权重与顺序正交化（S3-002 扩展，D-039）**：`factors.py` 新增 `orthogonalize_factor_frames`；`run_composite_analysis(..., weights=None, orthogonalize=False)` 先按序正交化再加权合成；`composite` 增 `raw_weights/orthogonalize/orthogonalize_order`；`FactorCompositeRequest` 增 `weights/orthogonalize`，API/`save_composite`/`_factor_summary`/Markdown 透传（参数行显示正交化顺序）；前端 `FactorLabPanel` 合成模式权重输入行（默认 1、实时归一化百分比、恢复等权）与「正交化」两段、清空/保存/标题/副标题展示；`types.ts` 与词典 `factor-composite` 更新。pytest 54 项通过（`test_composite_orthogonalize_unit` 正交性手算/缺失/全空基/最少股票；`test_factor_composite_and_correlation_demo` 扩展自定义权重 raw_weights、正交化标签/顺序/公式/caveats、档案 summary ic/ls 与运行一致、权重校验）。真实 hs300_sample：`vol_20+turn_20` 等权 IC 0.0353（t 0.42）−13.71% → 正交化 0.0338（t 0.41）−3.65%；1:2 0.0330（t 0.40）−11.46%；1:2+正交化 0.0133（t 0.18）−16.50%（OOS +0.022/+23.97%，滚动 −0.009/−12.18%）；2:1 0.0549（t 0.66）−6.64%（OOS +0.360/+89.66%）；`ep+bp+roe` 等权 0.0388（t 0.92）+1.80% → 正交化 0.0196（t 0.47）−1.23%；正交化+中性化 0.0567（t 1.40）+29.79% 但 holdout OOS −0.114/−10.54%。Electron 实测权重 1:2/顺序正交化/结果/保存 `exp-20261220-033141-3c27ab`，无控制台错误/4xx。
+
+- **Phase 3 定期定额定投 DCA（S3-003 扩展，D-038）**：`strategies.py` 新增 `dca` 策略、`_run_dca`、`money_weighted_annualized`（XIRR 二分法）；每周/每两周/每月/每季首个有效交易日起以开盘价买入 1 单位、扣单边成本、不卖出、期末收盘估值；`dca` 指标（投入回报率、IRR、一次性买入对照、零成本、底层收益/回撤、span）+ `dca_points` + 买入明细 + 成本敏感性行（0–50 bps）；`StrategyRunRequest.dca_symbol` 透传 API/档案；`_strategy_summary.dca`、`_render_dca_markdown`。前端 `StrategyLabPanel` 第 4 策略卡、dca 侧栏、`DcaResultView`（6 卡、市值 vs 累计投入 ECharts、DCA 成本表、买入明细、不可用滚动前推说明、保存面板、词典），`types.ts` 增 `StrategyDcaMetrics/StrategyDcaPoint`。实测：沪深300ETF 2y 月度 25 期 期末 23.8126 / ROI −4.75% / IRR −4.56% / 一次性 +6.93%（年化 +3.34%）/ 底层 +7.04% mdd −22.24%；黄金ETF 2y 月度 期末 23.4654 / ROI −6.14% / IRR −5.90% / 一次性 +28.47%（年化 +13.05%）/ 底层 +28.60% mdd −39.78%；沪深300 频率 weekly 100 期 IRR −4.71% / biweekly −4.68% / monthly −4.56% / quarterly 9 期 −3.88%。pytest 53 项通过（`test_dca_money_weighted_unit`、`test_strategy_dca_demo`、4 策略断言）；Electron 实测两标的定投结果与保存 `exp-20261220-032121-bee909`，无控制台错误/4xx。
+
+- **Phase 3 策略级滚动前推（S3-004 策略部分 / S3-008，D-037）**：`strategies.py` `_etf_momentum_walk_forward`（回看 20/60/120 日 × 持有 1–3 只网格、共同起点 120 对齐、初始训练 `max(3, n//(folds+1))` + `np.array_split` folds 折、扩展训练窗按成本后年化选参、样本外串联与基准对照、全样本最佳参数后视对照、6 类警告 5 条 notes）；`run`/`_run_etf_momentum` 增 `include_validation`、`walk_forward_folds`、`min_start_idx`，`periods[].benchmark_return`；factor_top/rebalance 返回 unavailable 原因；API `POST /api/lab/strategies/run`、`/experiments/strategy` 透传；`ExperimentService` 档案 summary.validation 与 Markdown「策略级滚动前推（参数选择）」逐折表/警告；前端 `StrategyLabPanel` 自动读数 + `.strategy-validation-panel`（警告、3 张 OOS 卡、逐折表、9 行网格高亮最佳、OOS 净值图、词典链接），`types.ts` 增 `StrategyValidation`。pytest 51 项通过（`test_strategy_walk_forward_selection_unit` 受控 12 期无前视选参（前两折 20/1 → 第三折 60/2、手算 OOS `1.02³×0.95³×1.03³`）；`test_strategy_walk_forward_endpoint_demo` 端点/校验/档案/删除）。真实 4 ETF 2y：基准 +8.03%，OOS 15 期年化 +18.48%（基准 −8.70%），三折均选 20/1，全样本最佳 20/1 +27.89% vs 同批 OOS +18.48%；1y：OOS −24.78% vs 基准 −35.37%。Electron 实测再平衡不可用提示 + ETF 验证面板（OOS −19.49% vs 基准 −8.70%、全样本最佳 20/2 +20.38% vs 同批 OOS −3.21%、9 行网格、警告、净值图、保存 `exp-20261220-031221-0d7d95`），无控制台错误/4xx。
+
+- **Phase 3 因子中性化（S3-002 扩展，D-036）**：`ResearchDatasetService.ensure_industry(universe)` 按需调用 BaoStock `query_stock_industry` 并缓存 `data/research/industry_{universe}.json`（证监会行业大类、查询日快照；演示 6 个合成行业）；`factors.py` 新增 `normalize_neutralize_dims`、`build_size_exposure`（流通市值 ≈ 成交额×100/换手率 → ffill → log → 20 日尾随均值）、`neutralize_factor_frame`（每日横截面 rank→z 后对截距 + log size + 行业哑变量 OLS 取残差再 z-score；<2 只类别并入“其他”，最大类为基准，≥10 只才回归）、`decorate_factor_for_neutralization`；`run_factor_analysis/run_factor_validation/run_composite_analysis` 接受 `neutralize`/`industry_map`，结果 `params.neutralize` 与 `factor.neutralize{,_label}`；合成先合成再中性化；API `POST /api/lab/factors/test|composite`、`/api/lab/experiments/factor|composite` 透传 `neutralize`（未知 400、>2 项 422）；档案 request/summary/Markdown 记录中性化。前端 `FactorLabPanel` 侧栏新增「中性化（可选）」四段（不中性化/市值/行业/市值+行业；相关性模式隐藏），结果标题/定义框显示中性化标签，词典新增 `neutralize`（48 条）。pytest 49 项通过（`test_factor_neutralization_unit` 手算正交/行业残差和/最少股票/暴露尾随均值；`test_factor_composite_and_correlation_demo` 增中性化端点、行业缓存、合成中性化、档案与错误校验）。真实 hs300_sample：行业 30/30（16 行业大类）；`rev_5` 双中性 IC 0.118→0.053（t 1.75→1.19）、多空 +26.15%→+12.22%、holdout OOS −0.125/−25.12%；`vol_20` 双中性 0.066→0.071（t 1.42）+25.52%、OOS +0.264/+80.77%；`ep_ttm` 双中性 0.057（t 1.35）+14.11% 但 holdout OOS −0.047/−16.91%；合成 `ep+bp+roe` 双中性 0.066（t 1.50）+28.98% 但 holdout OOS −0.012/−21.98%。Electron 实测四选项、合成/单因子中性化结果与 caveats、保存 `exp-20261220-030144-24481c`，无控制台错误/4xx。
+
+- **Phase 3 多因子合成与因子相关性（S3-002 扩展，D-035）**：`research/factors.py` 新增 `normalize_factor_frame`（每日横截面 rank→z-score，ddof=0）、`combine_factor_frames`（权重归一/缺失重归一/最少有效因子）、`run_composite_analysis`（2–6 因子合成 + 完整检验与样本外验证，附 `composite` 成分权重/口径）、`compute_factor_correlation`（横截面 Spearman 秩相关均值、矩阵/因子对/`max_abs_corr`/`high_corr_pairs`(|ρ|≥0.7)）；API `POST /api/lab/factors/composite`、`POST /api/lab/factors/correlation`、`POST /api/lab/experiments/composite`（`ExperimentService.save_composite`，kind=factor，Markdown 列成分权重与 composite 复现请求）。前端 `FactorLabPanel` 顶部「研究模式」三段（单因子检验 / 多因子合成 2–6 因子多选 / 因子相关性 2–10 因子多选）：相关性显示摘要卡 + `.corr-matrix` 红正绿负热力表（≥0.7 高亮）+ 45 对明细表（按 |ρ| 降序、解读徽标）与 caveats；合成显示等权权重 chips 盒并复用验证/保存面板；词典新增 `factor-composite`（47 条）。pytest 48 项通过（`test_composite_factor_helpers` 手算 rank-z/抵消/缺失/min_periods；`test_factor_composite_and_correlation_demo` 财务缺失 400、矩阵对称/对角 1/高相关/caveats、合成端点/验证/财务版本/错误校验、合成档案保存/Markdown/删除）；真实 hs300_sample：10 因子相关性 495 日 max|ρ| 0.719（`vol_20 × turn_20` 唯一高相关对），`ep_ttm × bp` 0.560；合成 `mom_60_5+rev_5` IC −0.030（t −0.60）/多空净 −10.33%/holdout 60 日 OOS −0.037、−28.25%；`mom_60_5+rev_5+ep_ttm` IC −0.016 / −5.08%；`ep_ttm+bp+roe_annual` IC 0.039（t 0.92 不显著）/多空 +1.80%/holdout 60 日 OOS +0.031、+13.08%/滚动 +0.021、+2.37% 并提示内外差异；Electron 实测三模式、相关性矩阵（11 列头/10 行/10 对角/45 对/9 条说明）、3 因子合成（33.3% chips/财务版本/3 条验证警告）与保存档案 `exp-20261220-024730-c6471a`，无控制台错误/4xx。
+
+- **Phase 3 事件研究（S3-007，D-034）**：新增 `research/events.py`（`EventStudyService`）与 `compute_event_study`：事件类型 `earnings`（PIT 财务 pub_date 之后第一个交易日，去重）/ `limit_up` / `limit_down`（面板近似标记）；AR = 后复权日收益 − 股票池等权平均；窗口 `[-1,0]/[0,+1]/[-2,+2]/[0,+5]/[+1,+5]`；事件前后需 5/10 交易日边界；输出事件数/候选/边界跳过、窗口均值/中位数/t/胜率、−5~+10 日 AR/CAR 时间线、分年度、年报 vs 季报·中报分组、最近 30 个事件明细与动态 caveats（含涨跌停含事件日 0 窗口机械包含当日幅度、判断后势看 [+1,+5]、公告日无时刻可能错位、同日多事件相关、“不构成投资建议”）。API `GET /api/lab/events`、`POST /api/lab/events/study`；前端 `#/lab` 第 5 页签「事件研究」（`EventStudyPanel`：股票池与数据集/财务状态盒、3 类事件卡片、5 张 CAR 卡、AR 柱+CAR 线时间线、分年度/分组表、事件明细、词典 `event-study`（46 条））。pytest 46 项通过（`test_event_study_synthetic` 合成 2 股精确验证 AR/CAR、涨停同口径、无事件空结构、缺财报错）；真实 hs300_sample：财报 213 个有效事件（[0,+1] +0.21%，t=1.00 不显著；年报 37 vs 季报中报 176）、涨停 75 个（含 0 窗口 +10.66%，[+1,+5] -0.55% t=-0.48）、跌停 30 个（[+1,+5] -0.62% t=-0.40）；Electron 实测 6 页签、财报/涨停事件结果、说明与词典正常，无控制台错误/4xx。
+
+- **Phase 3 PIT 财务面板与价值/质量因子（S3-001/S3-002 扩展，D-033）**：`research/dataset.py` 新增 `start_financial_build/financial_status/load_financials` 与 API `POST /api/lab/research/financials/build`、`GET /api/lab/research/financials/status?universe=`；BaoStock `query_profit_data/query_growth_data` 按股票缓存 `financials/{symbol}.json`，生成 `financials_{universe}.parquet`（pub_date/stat_date/eps_ttm/net_profit/roe_avg/total_share/…/yoy_ni/is_annual）与 meta；演示模式合成；真实 `hs300_sample` 30 只 × 13 季 356 行、0 跳过、约 246 秒。`research/factors.py` 新增 4 个财务因子 `ep_ttm/bp/roe_annual/np_yoy`（`requires_financials=True`，`_financial_asof_matrix` 严格按 pub_date 前向填充、公告日前 NaN）；`run_factor_analysis/run_factor_validation/FactorLabService.run` 透传财务面板、缺失时 400 提示先构建、结果附 `financials` 版本与 caveats；因子高分组策略同步支持财务因子。前端 `FactorLabPanel` 10 因子卡片（财务因子「需财务」徽标）+ PIT 财务数据盒（idle 构建 / building 进度轮询 / ready 覆盖股票/季度/行数/构建时间/演示警示 / error 重试）、未就绪禁用运行、结果展示财务数据版本；`StrategyLabPanel` 对财务因子提示先构建。pytest 44 项通过（`test_pit_financial_asof_unit`、`test_pit_financial_factors_demo`、更新因子列表断言）；真实抽样 24 期实测 4 财务因子全部不显著（ep_ttm IC 0.037/t=0.91/多空 -7.66%；bp IC -0.011/多空 +10.49%；roe_annual IC 0.043/t=1.32/OOS 多空 +14.22%；np_yoy IC -0.010/多空 -1.71%），Electron 实测财务数据盒与 ep_ttm/roe_annual 运行正常，无控制台错误。待做：行业/市值中性化、因子相关性/多因子、TTM 拼接与全量财务构建加速。
+
+- **Phase 3 多策略回测与成本敏感性（S3-003 初版 / S3-005 部分，D-032）**：新增 `research/strategies.py`（`StrategyLabService`）：`factor_top`（复用因子引擎 G5 净值，基准股票池等权成本前；因子引擎新增 `benchmark` 输出与逐期 `benchmark_return`）、`etf_momentum`（8 只 ETF 池、20/60/120 日回看、持最强 1–3 只、无正动量空仓、T+1 开盘、等权重合换手、成本 2×换手×bps、基准 ETF 买入持有）、`rebalance`（60/20/20、50/50、global 预设，权重漂移换手 0.5×Σ|Δw|，首期单边成本、此后双边）；统一成本敏感性（0/5/10/20/30/50 bps 重算 + 平均换手 + 累计成本拖累）、自动读数、逐期明细、caveats；API `GET /api/lab/strategies`、`POST /api/lab/strategies/run`；`#/lab` 第 4 页签「策略回测」（`StrategyLabPanel`）含策略卡片、按策略参数面板、6 统计卡、4 自动读数、净值/回撤/成本柱状图、成本表、明细、保存档案；`ExperimentService` 扩展 `kind="strategy"`（`POST /api/lab/experiments/strategy`、Markdown 含策略 vs 基准/成本表/逐期明细）与实验档案策略筛选/详情；词典新增 `walk-forward`/`turnover-cost`（45 条）。pytest 42 项通过（`test_strategy_lab_demo`、`test_strategy_experiment_archive_demo`）；真实实测：股债金 60/20/20（2y）年化 5.98% vs 沪深300ETF 3.49%、回撤 -16.61% vs -19.06%；ETF 动量（4 只 1y）年化 -22.31% vs -15.01%；因子高分组（hs300_sample 抽样警示）+15.88%（成本前 17.42%、基准 1.53%、50bps 时 9.91%）；策略档案 `exp-20261220-021447-270d04` 已保存，Electron 三策略运行与档案查看正常，无 4xx/控制台错误。待做：定投/网格、策略级滚动样本外、涨跌停约束开关与容量估计。
+
+- **Phase 3 样本外验证与实验档案（S3-004 部分 / S3-006，D-031）**：`research/factors.py` 新增 `_subset_summary`/`_selection_score`/`build_validation`/`run_factor_validation`；`POST /api/lab/factors/test` 默认返回 `validation`（holdout：按日期切分、固定网格 5/10/20/60 日、样本内 ICIR 选最佳参数后看样本外；walk-forward：初始训练 + 3 折每折只用之前数据选参；参数尝试次数 4×3=12 与 5 类警告）；`FactorLabPanel` 新增「样本外验证与参数台账」面板（警告、样本内/外对照卡、4 行 trials 表高亮最佳、3 行折表、策略不可用提示）与自动读数两条；新增 `research/experiments.py`（`ExperimentService`）与 API `POST /api/lab/experiments/factor|attribution`、`GET /api/lab/experiments`、`GET /api/lab/experiments/{id}`、`GET .../{id}/markdown`、`DELETE .../{id}`（JSON + Markdown 草稿写 `data/experiments/`，原子写、ID 正则校验、服务端重算）；因子检验与归因页签新增「保存到实验档案」面板；新增 `#/lab` 第四页签「实验档案」（`ExperimentArchivePanel`：筛选、列表卡、详情、导出 Markdown、两步删除）；pytest 40 项通过（`test_build_validation_holdout_and_walk_forward`、`test_experiment_archive_demo`、因子端点 validation 断言）；真实抽样实测 `rev_5` 样本内最佳 60 日参数样本外 IC -0.286、滚动汇总多空 -34.6%（5 条警告），`mom_60_5` 样本内外多空 31%→9.2%；Electron 实测验证面板、保存因子/归因、档案列表与详情（Markdown 68 行）正常，两条真实示例档案已写入 `data/experiments/`；无控制台错误与 4xx/5xx。
+
+- **Phase 3 阶段 B 初版：研究数据面板（S3-001）+ 因子检验 MVP（S3-002）（D-030）**：新增 `research/dataset.py`（股票池 `hs300/zz500/hs300_sample/demo`；每约 60 交易日历史指数成分快照；BaoStock 后复权日线 + 换手/成交额/交易状态 + 停牌补齐 + 近似涨跌停；Parquet+meta 落 `data/research/`；后台线程构建 + 状态轮询）；新增 `BaostockProvider._run_query/query_index_constituents/query_all_stocks/query_trade_dates/get_research_daily`；`research/factors.py`（6 个量价因子 `mom_60_5/rev_20/rev_5/vol_20/turn_20/amt_20`；T→T+1 开盘→调仓日开盘；T+1 涨停/停牌剔除、卖出跌停/停牌顺延 10 日；MAD 去极值、等权 3–10 组、RankIC/ICIR/t、分组/多空 gross+net/换手/分年度/逐期明细/caveats）；API `GET /api/lab/factors`、`POST /api/lab/research/dataset/build`、`GET /api/lab/research/dataset/status`、`POST /api/lab/factors/test`；`#/lab` 第三页签「因子检验」（`FactorLabPanel`：数据集状态盒/构建进度/重建、6 因子卡片、参数、6 统计卡、4 条自动读数、分组/多空/IC 三图、分组表、分年度表、调仓明细、局限）；词典新增 `factor/rank-ic/lookahead-bias/survivorship-bias`（43 条）；教程 04 增补横截面因子章节。pytest 38 项通过（合成完美信号 IC=1/分组单调/噪声 IC≈0/涨跌停剔除/无前视/演示端点与 6 因子）；真实 `hs300_sample` 2 年（495 交易日/30 只/385 只并集抽样/10 快照）首次构建 153 秒，实测 `mom_60_5` RankIC 0.016（t=0.25 不显著）、`rev_5` 0.117（t=1.75 不显著、成本后多空年化 +26.2%、换手 82%），界面如实显示抽样警示与不显著；Electron 实测页签、切换因子重跑正常，无控制台错误。待做：PIT 财务入库与价值/质量因子、中性化、S3-004/005/006。
+
+- **Phase 3 阶段 A 收益归因上线（D-029）+ 数据源探针**：`POST /api/lab/attribution`（`LabService.attribution`，纯函数 `_capm_stats/_sortino_ratio/_drawdown_episodes/_compound_by_key`）输出 CAPM β、年化 α、t 值/显著性近似、R²、残差波动、TE、IR、上/下行捕获、Sortino、60/120/250 日滚动 β/α/波动/夏普、Top3 回撤区间、分年度与月度收益；`#/lab` 顶部页签拆为「风险评估对比」与「收益归因（Beta / Alpha）」（`AttributionPanel`），基准可选沪深300/中证500/中证1000/上证50/沪深300ETF，词典新增 6 条（共 39 条）、教程 04 增补 CAPM 章节；pytest 35 项通过；Electron 实测真实数据贵州茅台 β 0.536 / 年化 α -1.37%（t=-0.11 不显著）/ R² 0.179 / TE 22.83%，沪深300ETF β 1.005 / α +2.47% / R² 0.977 / TE 2.85%，切换基准与 3 标的多图/热力表/回撤区间正常，无控制台错误。B1 探针：BaoStock 历史 HS300/ZZ500 成分与带 `pubDate` 的季度财务可用，无 `query_zz1000_stocks`；详见 `docs/product/research-loop-plan.md` 与 decisions D-029。
+
+- **S2-006 补全：重要性规则标注、只看重要与公告/研报翻页（D-028）**：① 在 `SituationService` 新增透明规则分类器 `classify_announcement`（标题关键词→风险与监管/定期报告/业绩预告快报/利润分配回购/股东与股本/资本运作重组/重大合同经营/再融资）、`classify_news_item`（公司重大事项/宏观政策/市场风险）、`classify_report`（偏积极评级→评级偏积极），返回 `importance/importance_reason/importance_rule`，各分区带 `high_count/importance_note`；② 公告与研报接入真实分页：`get_announcements(symbols, page, page_size)` 缓存键含页码、东财 `np-anotice` 透传 `page_index/page_size`；`get_research_reports(code, limit, page)` 透传 `pageNo/p`；演示公告升级为 18 条模板（覆盖重要/一般公告）并支持分页；③ 新接口 `GET /api/instruments/{symbol}/disclosures/more?section=announcements|reports&offset=&limit=`（offset 必须为 limit 整数倍，limit 1–20，非支持品类空列表+说明，快讯不支持翻页），`disclosures` 各分区新增 `has_more/next_offset/page_size/high_count/importance_note`；④ `DisclosurePanel` 增加顶部「只看重要」复选框（规则说明 + 已加载重要/总数）、条目“重要 · 原因”徽标、三栏 `重要 n / 已加载 N`、公告/研报「加载更多…（已加载 N 条）」与「已加载全部」、刷新/切标的重置、筛选空态说明；词典 `news` 同步。pytest 33 项通过（`test_disclosure_importance_rules`、`test_disclosures_more_pagination_demo`、公告/研报页码参数解析与演示端点字段扩展）。Electron 实测贵州茅台：公告 15→30 条（重要 5→8）、研报 15→59 条（重要 55/59）并显示已全部加载，只看重要后公告 8 / 快讯 0 / 研报 55 且可见条目均有徽标，刷新恢复初始分页；无控制台错误、无 4xx/5xx。
+
+- **S2-008 排序/分组管理/批量操作补全（D-027）**：后端新增 `POST /api/watchlist/reorder`（未知代码 400、去重、省略项按原顺序追加、写入 `symbols` 数组）、`POST /api/watchlist/groups/rename`（默认分组不可改名/不可改成默认分组，目标已有分组自然合并）、`POST /api/watchlist/groups/delete`（默认分组不可删，成员并入默认并保留标签备注）、`POST /api/watchlist/batch`（`remove`/`set_group`，一次原子写入并返回 `affected/missing`）；前端自选面板新增拖拽手柄（仅「全部」视图可拖，聚焦后 ↑/↓ 键盘换位）与 HTML5 拖拽落点高亮、分组复选框列 + 全选当前筛选 + 已选计数 + 目标分组输入「设为分组」+「移除所选」二次确认 + 「取消选择」、工具栏「管理分组」面板（行内重命名、两步确认删除）与「覆盖导入」开关；词典 `watchlist` 与教程 00 同步。pytest 31 项通过（新增 `test_watchlist_reorder_groups_batch`）；Electron 实测键盘换位、拖拽“国债ETF 移至 沪深300ETF 之前”、批量设组/批量移除、分组重命名/删除并入默认全部正常，无 4xx 与控制台错误，`data/watchlist.json` 已恢复默认 5 只 + `meta: {}`。
+
+- **S2-009 财务摘要对比（D-026）**：S2-005 F10 数据源落地后补齐板块页的财务对比——新增 `GET /api/market/sector/{code}/fundamentals?limit=10`（`SituationService.get_sector_fundamentals`：按板块展示顺序取前 limit≤20 只，逐只复用 `get_fundamentals` 缓存并 4 线程并发；非 A 股成分股列入 `skipped`；输出每只最新报告期与公告日、营收/归母/扣非及同比、ROE、毛利率/净利率、资产负债率、速动比率、EPS、BPS、每股经营现金流；`financial_medians()` 对非空样本求 ROE/营收同比/归母净利同比/毛利率/净利率/资产负债率中位数并记录样本数；`report_periods/period_mixed` 明示是否混合报告期；`real_count/demo_count` 处理全演示/部分演示/全真实）；前端 `SectorFinancialCompare` 按需加载、样本数 5/10/15/20、4 个中位数卡、可排序财务明细（缺失值置底、行点击进详情）、混合报告期黄色提醒、演示警示、未纳入清单与口径提示。Electron 实测造纸行业真实 F10 前 10 只 2.5s 加载完成、排序正常、无控制台错误；pytest 30 项通过（中位数纯函数、演示端点、limit 钳制与非法板块 400）。待做：日线区间对比、同指数/跨板块对比组、对比导出。
+
+- **S2-005 基本面摘要 / F10（D-025，大部分完成）**：探测确认东财 F10 网页接口（`CompanySurvey/PageAjax`、`NewFinanceAnalysis/ZYZBAjaxNew`）稳定可用；后端新增 `GET /api/instruments/{symbol}/fundamentals`（`eastmoney_f10` 独立 provider，TTL 交易 1h/休市 6h；贵州茅台/五粮液真实数据，指数/ETF/港股/北交所/场外基金 400，失败回退缓存→演示），返回公司概况、最近 8 期报告期累计财务指标（营收及同比、归母净利及同比、扣非、ROE、毛利率、净利率、资产负债率、流动/速动比率、EPS、BPS、每股经营现金流，每期带报告期与公告日）与腾讯行情估值快照（价格/PE/PB/市值）；前端 `FundamentalsPanel` + `MarketPage` 第 5 个 tab「基本面」（`?tab=fundamentals` 深链，`stockExtrasSupported` 复用），4 高亮卡 + 概况表 + 估值 4 卡 + 14 列财务表 + 演示警示，新增词典词条 `fundamentals`；pytest 28 项通过（演示端点、伪造 F10 响应解析与拒绝非 A 股），Electron 实测茅台 2026三季报（营收 1332.84 亿 / 归母 644.67 亿 / ROE 24.47% / 毛利率 89.58%）与 ETF 深链无错误。待做：估值分位、股东与分红、主营构成、ETF/基金基本面、Lab 财务时点快照。
+
+- **S2-006 研报 + S2-004 个股资金流（D-024）**：① 东财 `reportapi` 研报列表接入（独立缓存 provider `eastmoney_report`），`disclosures` 返回新增 `reports`，`DisclosurePanel` 增加全宽「研报观点」分区（机构/评级/行业/研究员/今年与明年 EPS·PE 预测/原文链接）；实测贵州茅台 15 条（中邮证券 买入 / EPS 66.87 / PE 21.57）、五粮液 15 条（国信证券 增持），指数/ETF/港股不查询并说明；日期 00:00 只显示日期。② 新增 `GET /api/instruments/{symbol}/fundflow?days=30`（`eastmoney_flow` 独立健康，东财 `fflow/daykline` 解析 + `flow_windows` 聚合今日/3/5/10 日；非沪深 A 股 400）与 `FundFlowPanel` + `MarketPage` 「资金流向」tab（`?tab=fundflow` 深链，仅沪深 A 股股票显示）；东财 `fflow` 对开发 IP 仍限流，实测回退演示数据并显示黄色警示 + 「演示数据」徽标；从股票页跳 ETF 深链曾因旧 `inst` 触发 400，已用 `inst.symbol === symbol` 修复。pytest 26 项通过（新增 fflow/研报解析、演示端点、窗口聚合测试），Electron 实测研报、资金流演示态、ETF 限制均无控制台错误。
+- **未完成/已知问题**：东财 `clist/get` 被限流期间资金流 tab 回退演示数据（标注明确）；概念/地区板块限流时回退演示；资金流 3/5 日与竞品级备用源待补；全局搜索仅本地目录；`G`+数字/`?` 快捷键帮助未做；统一口径词典页未做；离线演示模式可用但本轮未单独截图走查；UI 视觉密度待用户反馈微调。
+- **下一步**：等用户实际体验反馈 → S1-021 视觉/信息层级微调；补 S1-018 备用源与 S1-017 口径词典；随后进入 Phase 2 标的详情 2.0（2.1 分时/盘口/分时成交）。
+
+---
+
+## 6. 每批次交付检查表
+
+- [ ] 本批工作项从 `待办` → `开发中` → `待验收` → `已完成` 更新；
+- [ ] `npm run build:ui`、`npm run test:backend` 通过；
+- [ ] Electron 启动并实际点一遍关键路径；无控制台错误；
+- [ ] 真实数据与演示数据都能看到，且标注清晰；数据来源/口径/时间在界面上；
+- [ ] 更新教程/口径词典（若新增指标或概念）；关键取舍写入 `decisions.md`；
+- [ ] 启动程序给用户看并记录反馈，形成下一批输入。
