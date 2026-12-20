@@ -1,0 +1,241 @@
+import { useState } from 'react';
+import { CircleAlert, Database, RefreshCw, ShieldCheck } from 'lucide-react';
+import { api } from '../api/client';
+import { useApi } from '../hooks/useApi';
+import type { ProviderStatus, SystemStatus } from '../types';
+import { PageHeader } from '../components/PageHeader';
+import { BackupPanel } from '../components/settings/BackupPanel';
+import { ErrorState, LoadingState } from '../components/StateViews';
+import { fmtDateTime } from '../lib/format';
+
+function providerStateLabel(provider: ProviderStatus): string {
+  if (provider.state === 'ok') return '正常';
+  if (provider.state === 'error') return '不可用';
+  return '未检测';
+}
+
+function providerStateClass(provider: ProviderStatus): string {
+  if (provider.state === 'ok') return 'state-ok';
+  if (provider.state === 'error') return 'state-error';
+  return 'state-unknown';
+}
+
+export function SettingsPage() {
+  const status = useApi(() => api.get<SystemStatus>('/api/system/status'), []);
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
+
+  async function checkProviders() {
+    if (checking) return;
+    setChecking(true);
+    setCheckError(null);
+    try {
+      const response = await api.post<SystemStatus>('/api/system/providers/check');
+      status.setData(response);
+    } catch (err) {
+      setCheckError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  const data = status.data;
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="设置与数据源"
+        subtitle="只读研究模式：不连接券商账户、不下单、不触碰资金；所有数据与配置都保存在本机。"
+        actions={
+          <>
+            <button type="button" className="btn" onClick={status.reload} disabled={status.loading}>
+              <RefreshCw size={14} className={status.loading ? 'spin' : ''} />
+              刷新
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void checkProviders()}
+              disabled={checking}
+            >
+              <RefreshCw size={14} className={checking ? 'spin' : ''} />
+              {checking ? '正在检测…' : '检测数据源连接'}
+            </button>
+          </>
+        }
+      />
+
+      {checkError && <div className="banner banner-warn">{checkError}</div>}
+      {status.loading && !data && <LoadingState text="正在读取系统状态…" />}
+      {status.error && !data && <ErrorState message={status.error} onRetry={status.reload} />}
+
+      {data && (
+        <>
+          <div className="stat-cards">
+            <div className="stat-card">
+              <div className="stat-label">运行模式</div>
+              <div className="stat-card-value">
+                {data.runtime.force_demo ? '演示模式' : '自动数据源'}
+              </div>
+              <div className="stat-card-sub">
+                {data.runtime.force_demo
+                  ? 'TRADEGAME_OFFLINE 已开启，全部使用模拟数据'
+                  : '优先 BaoStock → AkShare，失败自动回退演示数据'}
+              </div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">应用版本</div>
+              <div className="stat-card-value num">v{data.app.version}</div>
+              <div className="stat-card-sub">只读研究版（不连接账户、不下单）</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">教程章节</div>
+              <div className="stat-card-value num">{data.docs_count} <span className="unit">章</span></div>
+              <div className="stat-card-sub">理论 + 实操 + 自测题</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">本地行情缓存</div>
+              <div className="stat-card-value num">{data.cache.files} <span className="unit">个文件</span></div>
+              <div className="stat-card-sub">{data.cache.size_mb.toFixed(2)} MB · 最近更新 {fmtDateTime(data.cache.latest_updated)}</div>
+            </div>
+          </div>
+
+          <div className="settings-grid">
+            <section className="panel">
+              <div className="panel-header">
+                <div>
+                  <div className="panel-title">
+                    <Database size={15} className="accent-icon" />
+                    数据源状态
+                  </div>
+                  <div className="panel-subtitle">
+                    每次真实取数的成功 / 失败都会实时更新这里；连续失败后会进入短暂冷却，避免反复等待。
+                  </div>
+                </div>
+              </div>
+              <div className="provider-list">
+                {data.providers.map((provider) => (
+                  <div key={provider.name} className="provider-row">
+                    <div className="provider-main">
+                      <div className="provider-title">
+                        <span className={`status-dot ${providerStateClass(provider)}`} />
+                        <strong>{provider.label}</strong>
+                        <span className={`badge ${provider.state === 'ok' ? 'badge-live' : provider.state === 'error' ? 'badge-error' : 'badge-muted'}`}>
+                          {providerStateLabel(provider)}
+                        </span>
+                      </div>
+                      <p className="provider-note">{provider.note}</p>
+                      {provider.last_error && (
+                        <p className="provider-error">
+                          <CircleAlert size={12} /> {provider.last_error}
+                        </p>
+                      )}
+                    </div>
+                    <dl className="provider-meta">
+                      <dt>最近检测</dt>
+                      <dd>{fmtDateTime(provider.last_checked)}</dd>
+                      <dt>延迟</dt>
+                      <dd>{provider.latency_ms != null ? `${provider.latency_ms.toFixed(0)} ms` : '—'}</dd>
+                      <dt>成功 / 失败</dt>
+                      <dd>{provider.success_count} / {provider.error_count}</dd>
+                    </dl>
+                  </div>
+                ))}
+              </div>
+              <p className="footnote">
+                「检测数据源连接」会实际查询 BaoStock 的小段历史数据；AkShare 只验证 Python 模块能否加载，真实连通性会在取数时自动验证。
+              </p>
+            </section>
+
+            <section className="panel">
+              <div className="panel-header">
+                <div className="panel-title">运行环境与本机数据</div>
+              </div>
+              <dl className="kv kv-wide">
+                <dt>运行模式</dt>
+                <dd>{data.runtime.mode === 'demo' ? '强制演示（demo）' : '自动（auto）'}</dd>
+                <dt>Python</dt>
+                <dd className="num">{data.runtime.python}</dd>
+                <dt>操作系统</dt>
+                <dd>{data.runtime.platform}</dd>
+                <dt>数据目录</dt>
+                <dd><code>{data.data_dir}</code></dd>
+                <dt>教程目录</dt>
+                <dd><code>{data.docs_dir}</code></dd>
+                <dt>默认历史起点</dt>
+                <dd className="num">{data.runtime.history_start}</dd>
+                <dt>缓存有效期</dt>
+                <dd>{data.runtime.cache_ttl_hours} 小时</dd>
+                <dt>自选数量</dt>
+                <dd>{data.watchlist_count} 只</dd>
+                <dt>数据策略</dt>
+                <dd>{data.source_policy}</dd>
+              </dl>
+            </section>
+          </div>
+
+          <BackupPanel />
+
+          <div className="settings-grid">
+            <section className="panel">
+              <div className="panel-header">
+                <div className="panel-title">
+                  <ShieldCheck size={15} className="accent-icon" />
+                  只读原则与数据合规
+                </div>
+              </div>
+              <ul className="plain-list">
+                <li><strong>只读研究：</strong>当前版本不接入任何券商、银行或基金销售账户，不具备下单与资金划转能力。</li>
+                <li><strong>真实数据优先：</strong>历史行情按 BaoStock → AkShare 顺序尝试，均不可用时回退到内置演示数据。</li>
+                <li><strong>演示数据必标注：</strong>所有模拟数据都会在界面显示「演示数据」标记；基金模块当前为演示净值与演示指标。</li>
+                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。</li>
+                <li><strong>非商业用途：</strong>免费数据源一般仅允许个人学习研究使用，请勿将数据用于商业产品或对外分发。</li>
+                <li><strong>风险提示：</strong>软件中的指标、回测与教程仅用于学习，不构成任何投资建议。</li>
+              </ul>
+              <div className="callout">
+                <div className="callout-title">想体验纯离线 / 演示模式？</div>
+                <p>
+                  在启动前设置环境变量 <code>TRADEGAME_OFFLINE=1</code>（PowerShell：
+                  <code>$env:TRADEGAME_OFFLINE=1; npm run dev</code>），所有行情都会使用内置确定性模拟数据，
+                  适合没有网络时开发界面或验证流程。
+                </p>
+              </div>
+            </section>
+
+            <section className="panel">
+              <div className="panel-header">
+                <div className="panel-title">路线图</div>
+              </div>
+              <div className="roadmap-list">
+                <div className="roadmap-item">
+                  <span className="badge badge-live">已完成 · 骨架与行情</span>
+                  <span>Electron 桌面壳 + React 界面 + FastAPI 本地后端 + 教程/词典；真实历史日线、复权/周期、盘口与分时成交、资讯公告研报、资金流与 F10 基本面。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-live">已完成 · 态势全景</span>
+                  <span>指数分时三联、市场广度与温度、板块主线与板块详情、异动与资金流、自选实时观察池（分组/标签/排序/导入导出）、快讯公告与全市场拼音搜索。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-live">已完成 · 研究实验室 2.0</span>
+                  <span>收益归因（β/α）、10 因子与 PIT 财务、多因子合成（自定义权重/正交化/IC 加权）与相关性、市值·行业中性化、5 类策略回测与滚动前推、成本敏感性、事件研究、实验档案；学习中心含 10 章课程与 55 条概念词典。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-live">已完成 · 日常闭环 M1–M5</span>
+                  <span>每日复盘草稿、观察池规则与预警中心、条件选股（候选池内）、决策/研究日志（5 条规则型可复盘提示）及 M5：学习中心第一周任务/章节自测自评/概念已读与后台进度保存、设置页本机数据备份导出/导入（merge/replace、核对预览、跳过明细，实验档案可选）。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-warn">后续 · 视需要再规划</span>
+                  <span>Phase 4 非暂缓项已全部上线；后续增强（如节假日交易日历、真实基金净值、安装包/自动更新）需单独确认后再排期。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-muted">后续 / 暂缓</span>
+                  <span>真实基金净值与 ETF 折溢价、衍生品专题暂缓（2026-12-20 决定）；Electron 安装包与自动更新后续安排；本地模拟组合（S4-004）暂缓。</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
