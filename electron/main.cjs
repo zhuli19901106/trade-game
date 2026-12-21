@@ -85,6 +85,7 @@ async function startBackend() {
   const env = {
     ...process.env,
     TRADEGAME_DATA_DIR: dataDir,
+    TRADEGAME_PROCESS_STARTED_AT: String(Date.now() / 1000),
     PYTHONUNBUFFERED: '1',
     PYTHONIOENCODING: 'utf-8',
   };

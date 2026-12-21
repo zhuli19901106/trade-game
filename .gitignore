@@ -10,7 +10,7 @@ __pycache__/
 .ruff_cache/
 
 # Local data / caches (fetched market data and watchlist live here)
-data/
+/data/
 
 # Logs / OS
 *.log

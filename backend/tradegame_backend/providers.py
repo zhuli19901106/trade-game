@@ -247,6 +247,7 @@ class ProviderRegistry:
         self.cooldown_seconds = cooldown_seconds
         self._lock = threading.Lock()
         self._cooldown_until: dict[str, float] = {}
+        self.event_sink = None
         now = iso_now()
         self._status: dict[str, dict[str, Any]] = {}
         for name in (
@@ -309,6 +310,12 @@ class ProviderRegistry:
             entry["error_count"] += 1
             cooldown = self.cooldown_seconds if cooldown_seconds is None else cooldown_seconds
             self._cooldown_until[name] = time.monotonic() + cooldown
+        sink = self.event_sink
+        if sink is not None:
+            try:
+                sink("warning", "provider", f"{name} 数据源失败: {(error or '未知错误')[:220]}")
+            except Exception:  # noqa: BLE001
+                pass
 
     def snapshot(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -320,6 +327,9 @@ class ProviderRegistry:
                     "tencent",
                     "eastmoney",
                     "eastmoney_list",
+                    "eastmoney_flow",
+                    "eastmoney_report",
+                    "eastmoney_f10",
                     "sina",
                     "demo",
                 )

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Calculator, RefreshCw } from 'lucide-r
 import { api } from '../api/client';
 import type { SectorFinancialItem, SectorFundamentalsResponse } from '../types';
 import { navigate } from '../hooks/useHashRoute';
+import { activateOnKey } from '../lib/a11y';
 import { SourceBadge } from './SourceBadge';
 import { GlossaryLink } from './GlossaryLink';
 import { EmptyState } from './StateViews';
@@ -243,7 +244,14 @@ export function SectorFinancialCompare({ code, sectorDisplayed }: { code: string
                 </thead>
                 <tbody>
                   {sorted.map((item) => (
-                    <tr key={item.symbol} className="clickable-row" onClick={() => navigate(`/market/${item.symbol}`)}>
+                    <tr
+                      key={item.symbol}
+                      className="clickable-row"
+                      tabIndex={0}
+                      aria-label={`查看 ${item.name} 详情`}
+                      onClick={() => navigate(`/market/${item.symbol}`)}
+                      onKeyDown={(event) => activateOnKey(event, () => navigate(`/market/${item.symbol}`))}
+                    >
                       <td>
                         <div className="cell-title">
                           <span className="cell-name">{item.name}</span>

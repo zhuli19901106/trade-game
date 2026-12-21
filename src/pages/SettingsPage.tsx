@@ -5,6 +5,9 @@ import { useApi } from '../hooks/useApi';
 import type { ProviderStatus, SystemStatus } from '../types';
 import { PageHeader } from '../components/PageHeader';
 import { BackupPanel } from '../components/settings/BackupPanel';
+import { DiagnosticsPanel } from '../components/settings/DiagnosticsPanel';
+import { PerformancePanel } from '../components/settings/PerformancePanel';
+import { AccessibilityPanel } from '../components/settings/AccessibilityPanel';
 import { ErrorState, LoadingState } from '../components/StateViews';
 import { fmtDateTime } from '../lib/format';
 
@@ -162,6 +165,12 @@ export function SettingsPage() {
                 <dd><code>{data.data_dir}</code></dd>
                 <dt>教程目录</dt>
                 <dd><code>{data.docs_dir}</code></dd>
+                <dt>交易日历</dt>
+                <dd>
+                  {data.trading_calendar?.available
+                    ? `内置 A 股（${data.trading_calendar.start_date} ~ ${data.trading_calendar.end_date}，含法定节假日休市；超出范围按工作日近似）`
+                    : '不可用，按工作日近似（法定节假日可能误判）'}
+                </dd>
                 <dt>默认历史起点</dt>
                 <dd className="num">{data.runtime.history_start}</dd>
                 <dt>缓存有效期</dt>
@@ -176,6 +185,12 @@ export function SettingsPage() {
 
           <BackupPanel />
 
+          <DiagnosticsPanel />
+
+          <PerformancePanel />
+
+          <AccessibilityPanel />
+
           <div className="settings-grid">
             <section className="panel">
               <div className="panel-header">
@@ -188,7 +203,7 @@ export function SettingsPage() {
                 <li><strong>只读研究：</strong>当前版本不接入任何券商、银行或基金销售账户，不具备下单与资金划转能力。</li>
                 <li><strong>真实数据优先：</strong>历史行情按 BaoStock → AkShare 顺序尝试，均不可用时回退到内置演示数据。</li>
                 <li><strong>演示数据必标注：</strong>所有模拟数据都会在界面显示「演示数据」标记；基金模块当前为演示净值与演示指标。</li>
-                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。</li>
+                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）、运行事件日志（`data/logs/events.jsonl`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。</li>
                 <li><strong>非商业用途：</strong>免费数据源一般仅允许个人学习研究使用，请勿将数据用于商业产品或对外分发。</li>
                 <li><strong>风险提示：</strong>软件中的指标、回测与教程仅用于学习，不构成任何投资建议。</li>
               </ul>
@@ -217,7 +232,7 @@ export function SettingsPage() {
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-live">已完成 · 研究实验室 2.0</span>
-                  <span>收益归因（β/α）、10 因子与 PIT 财务、多因子合成（自定义权重/正交化/IC 加权）与相关性、市值·行业中性化、5 类策略回测与滚动前推、成本敏感性、事件研究、实验档案；学习中心含 10 章课程与 55 条概念词典。</span>
+                  <span>收益归因（β/α）、10 因子与 PIT 财务、多因子合成（自定义权重/正交化/IC 加权）与相关性、市值·行业中性化、5 类策略回测与滚动前推、成本敏感性、事件研究、实验档案；学习中心含 10 章基础课程 + 12 讲经典专著研读（《投资科学》《期权、期货及其他衍生品》）与 69 条概念词典。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-live">已完成 · 日常闭环 M1–M5</span>
@@ -225,7 +240,7 @@ export function SettingsPage() {
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-warn">后续 · 视需要再规划</span>
-                  <span>Phase 4 非暂缓项已全部上线；后续增强（如节假日交易日历、真实基金净值、安装包/自动更新）需单独确认后再排期。</span>
+                  <span>Phase 4 非暂缓项已全部上线，并已补内置 A 股交易日历（2018–2026，含法定节假日）、板块三类新浪备用源、全景资金流 3/5 日窗口与性能基线采样（PLT-004）；后续增强（如东财限流下的资金流真实备用源、安装包/自动更新、真实基金净值）需单独确认后再排期。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-muted">后续 / 暂缓</span>

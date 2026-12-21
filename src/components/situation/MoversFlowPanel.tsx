@@ -3,6 +3,7 @@ import { Activity } from 'lucide-react';
 import { api } from '../../api/client';
 import { useLiveApi } from '../../hooks/useLiveApi';
 import { navigate } from '../../hooks/useHashRoute';
+import { activateOnKey } from '../../lib/a11y';
 import type { MoneyFlowResponse, MoversResponse } from '../../types';
 import { PanelShell, DataMeta } from './PanelShell';
 import { GlossaryLink } from '../GlossaryLink';
@@ -13,6 +14,12 @@ const METRICS = [
   { key: 'speed', label: '涨速' },
   { key: 'change_5m', label: '5分钟涨跌' },
   { key: 'amount', label: '成交额' },
+];
+
+const FLOW_PERIODS = [
+  { key: 'today', label: '今日' },
+  { key: '3d', label: '3日' },
+  { key: '5d', label: '5日' },
 ];
 
 function formatFlow(value: number | null | undefined): string {
@@ -33,6 +40,7 @@ export function MoversFlowPanel({ trading, refreshNonce }: MoversFlowPanelProps)
   const [tab, setTab] = useState<'movers' | 'flow'>('movers');
   const [metric, setMetric] = useState<'speed' | 'change_5m' | 'amount'>('speed');
   const [flowSide, setFlowSide] = useState<'inflow' | 'outflow'>('inflow');
+  const [flowPeriod, setFlowPeriod] = useState<'today' | '3d' | '5d'>('today');
 
   const movers = useLiveApi(
     () => api.get<MoversResponse>(`/api/market/movers?metric=${metric}&limit=10`),
@@ -40,8 +48,8 @@ export function MoversFlowPanel({ trading, refreshNonce }: MoversFlowPanelProps)
     trading ? 15000 : 300000,
   );
   const moneyflow = useLiveApi(
-    () => api.get<MoneyFlowResponse>('/api/market/moneyflow?limit=8'),
-    [refreshNonce],
+    () => api.get<MoneyFlowResponse>(`/api/market/moneyflow?limit=8&period=${flowPeriod}`),
+    [flowPeriod, refreshNonce],
     trading ? 20000 : 600000,
   );
 
@@ -81,8 +89,8 @@ export function MoversFlowPanel({ trading, refreshNonce }: MoversFlowPanelProps)
       explain={
         <>
           <p><strong>异动雷达：</strong>按东方财富快照的涨速（f22）、5 分钟涨跌（f11）或成交额（f6）排序的 Top 10 股票；涨速/5 分钟涨跌是短周期价格变化，不代表趋势，也不构成推荐。</p>
-          <p><strong>资金流向：</strong>主力净流入 = 超大单流入 − 超大单流出 + 大单流入 − 大单流出（东方财富估算口径）。它是按委托/成交规模分档的统计，不是机构真实账户，也不等于股价必然涨跌；本版仅展示<strong>今日</strong>排行，3/5 日窗口待数据验证后再加。</p>
-          <p><strong>颜色：</strong>红涨绿跌；金额后缀“亿/万”为人民币元。数据来自东方财富公开接口，失败时回退缓存或演示数据。</p>
+          <p><strong>资金流向：</strong>主力净流入 = 超大单流入 − 超大单流出 + 大单流入 − 大单流出（东方财富估算口径，按委托/成交规模分档，不是机构真实账户）。支持<strong>今日 / 3日 / 5日</strong>窗口排行：多日窗口是东财按周期汇总的主力净流入与涨跌幅，不是把今日数值简单相加，也不是复合收益；不同窗口的口径与字段由数据源定义。</p>
+          <p><strong>颜色与来源：</strong>红涨绿跌；金额后缀“亿/万”为人民币元。数据来自东方财富公开接口，失败或限流时回退缓存或明确标注的演示数据，演示数据不得用于判断真实资金动向。</p>
           <p className="glossary-link-row">
             <GlossaryLink id="movers" label="异动雷达" />
             <GlossaryLink id="main-inflow" label="主力净流入" />
@@ -127,7 +135,10 @@ export function MoversFlowPanel({ trading, refreshNonce }: MoversFlowPanelProps)
                       <tr
                         key={`${item.symbol}-${item.code}`}
                         className="clickable-row"
+                        tabIndex={0}
+                        aria-label={`查看 ${item.name} 详情`}
                         onClick={() => navigate(`/market/${item.symbol}`)}
+                        onKeyDown={(event) => activateOnKey(event, () => navigate(`/market/${item.symbol}`))}
                       >
                         <td>
                           <div className="cell-title">
@@ -152,6 +163,19 @@ export function MoversFlowPanel({ trading, refreshNonce }: MoversFlowPanelProps)
 
       {tab === 'flow' && (
         <>
+          <div className="chip-row panel-sub-tabs">
+            {FLOW_PERIODS.map((item) => (
+              <button
+                type="button"
+                key={item.key}
+                className={`chip chip-sm ${flowPeriod === item.key ? 'active' : ''}`}
+                onClick={() => setFlowPeriod(item.key as typeof flowPeriod)}
+                aria-pressed={flowPeriod === item.key}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
           <div className="chip-row panel-sub-tabs">
             <button
               type="button"
@@ -178,7 +202,7 @@ export function MoversFlowPanel({ trading, refreshNonce }: MoversFlowPanelProps)
                   <tr>
                     <th>名称</th>
                     <th className="align-right">最新</th>
-                    <th className="align-right">涨跌幅</th>
+                    <th className="align-right">{moneyflow.data.pct_label ?? '涨跌幅'}</th>
                     <th className="align-right">主力净流入</th>
                     <th className="align-right">净占比</th>
                   </tr>
@@ -188,7 +212,10 @@ export function MoversFlowPanel({ trading, refreshNonce }: MoversFlowPanelProps)
                     <tr
                       key={`${item.symbol}-${item.code}`}
                       className="clickable-row"
+                      tabIndex={0}
+                      aria-label={`查看 ${item.name} 详情`}
                       onClick={() => navigate(`/market/${item.symbol}`)}
+                      onKeyDown={(event) => activateOnKey(event, () => navigate(`/market/${item.symbol}`))}
                     >
                       <td>
                         <div className="cell-title">
@@ -207,7 +234,9 @@ export function MoversFlowPanel({ trading, refreshNonce }: MoversFlowPanelProps)
             </div>
           )}
           {moneyflow.error && moneyflow.data && <div className="error-text small-text">刷新失败，显示上次数据：{moneyflow.error}</div>}
-          <p className="footnote">今日主力净流入排行（估算口径：超大单 + 大单）；点击行查看个股详情与口径说明。</p>
+          <p className="footnote">
+            {(moneyflow.data?.period_label ?? '今日')}主力净流入排行（估算口径：超大单 + 大单）；多日窗口为数据源按周期汇总的排行，点击行查看个股详情与口径说明。
+          </p>
         </>
       )}
 

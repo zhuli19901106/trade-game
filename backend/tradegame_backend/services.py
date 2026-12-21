@@ -43,6 +43,9 @@ from .daily.journal import JournalService
 from .daily.learning import LearningService
 from .daily.review import DailyReviewService
 from .daily.screener import ScreenerService
+from .diagnostics import EventLog, build_bundle, export_diagnostics
+from .performance import RequestMetrics, build_performance_snapshot
+from .trading_calendar import calendar_meta
 from .research.dataset import ResearchDatasetService
 from .research.events import EventStudyService
 from .research.experiments import ExperimentService
@@ -2022,7 +2025,10 @@ class AppServices:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         settings.ensure_dirs()
+        self.performance = RequestMetrics()
+        self.events = EventLog(settings.logs_dir / "events.jsonl")
         self.registry = ProviderRegistry()
+        self.registry.event_sink = self.events.record
         self.cache = KlineCache(settings.cache_dir)
         self.demo = DemoProvider()
         self.baostock = BaostockProvider()
@@ -2063,6 +2069,15 @@ class AppServices:
             self.experiments,
         )
 
+    def diagnostics_bundle(self, limit: int = 100) -> dict[str, Any]:
+        return build_bundle(self, limit)
+
+    def diagnostics_export(self) -> dict[str, Any]:
+        return export_diagnostics(self)
+
+    def performance_snapshot(self, routes_limit: int = 50) -> dict[str, Any]:
+        return build_performance_snapshot(self.performance, routes_limit)
+
     def instruments(self, query: str = "", instrument_type: str | None = None, limit: int = 50) -> dict[str, Any]:
         capped = max(1, min(limit, 200))
         items = self.situation.search_instruments(query, instrument_type, capped)
@@ -2085,6 +2100,7 @@ class AppServices:
             "docs_dir": str(self.settings.docs_dir),
             "cache": self.cache.stats(),
             "docs_count": len(self.docs.list()),
+            "trading_calendar": calendar_meta(),
             "watchlist_count": self.watchlist.count(),
             "source_policy": "历史日线按 BaoStock → AkShare 尝试（港股动态标的日线走腾讯行情）；实时快照/分时/搜索联想用腾讯行情，广度/板块/资金/异动/公告用东方财富，7×24 快讯用新浪财经；全部失败时回退本机缓存或内置演示数据，并在界面明确标注。",
             "read_only": True,

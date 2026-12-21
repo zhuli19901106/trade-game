@@ -44,7 +44,7 @@ Frontend (React 19 + TS + Vite + ECharts 6, src/)
 | 板块列表 | 东财 `clist/get`：行业 `m:90+t:2+f:!50`；概念 `m:90+t:3+f:!50`；地区 `m:90+t:1+f:!50`，`pz=30` | 演示 | 30s / 5 分钟 | **风格板块无接口，Phase 1 不做** |
 | 板块成分 | 东财 `clist/get` `fs=b:BKxxxx+f:!50`，`fid=f3` | 演示 | 30s / 5 分钟 | 简版板块页 Top 20 |
 | 异动雷达 | 东财 `clist/get`，`fid=f22`（涨速）/`fid=f11`（5分钟涨跌）/`fid=f6`（成交额），`pz=20` | 演示 | 交易中 15s；非交易 5 分钟 | 只取 Top N，**不要分页拉全市场** |
-| 资金流排行（今日） | 东财 `clist/get`，`fid=f62`，`po=1` / `po=0`，`pz=10` | 演示 | 交易中 20s；非交易 10 分钟 | 字段 f62 主力净流入、f184 主力净占比；3/5 日多窗口后续 |
+| 资金流排行（今日/3日/5日） | 东财 `clist/get`，`fid=f62`（今日）、`f267`（3日）、`f164`（5日），`po=1` / `po=0`，`pz=10` | 演示 | 交易中 20s；非交易 10 分钟 | 今日 f62/f184；3日 f127/f267/f268；5日 f109/f164/f165；额外 f13 拼 symbol（映射参考 AkShare；东财限流中，真实返回待复核） |
 | 7×24 快讯 | 新浪 `https://zhibo.sina.com.cn/api/zhibo/feed?zhibo_id=152&page=1&page_size=30` | 演示 | 30–60s | `rich_text/create_time/docurl`；标题提取【】内容 |
 | 自选公告 | 东财 `np-anotice-stock.eastmoney.com/api/security/ann?...&stock_list=600519,300750` | 演示 | 5 分钟 | `stock_list` 用 6 位代码；仅真实股票代码参与查询 |
 
@@ -246,21 +246,30 @@ MarketStatus:
 "source":"eastmoney","source_label":"东方财富","is_demo":false,"stale":false,"as_of":"...","trade_date":"2026-12-18"}
 ```
 - 领涨股 symbol 由 `f140`（代码）+ `f141`（1 沪 / 0 深）拼接；缺失时为 null。
+- 东财 `clist/get` 限流时三类板块均回退新浪真实备用源（`source=sina`，`source_label=新浪财经（备用源）`，label 带「新浪备用源」），新浪源不提供主力净流入（`main_inflow=null`）；详见 3.52。
 - 缓存 TTL：30s / 5min。
 
 ### 3.6 `GET /api/market/sector/{code}`
 - 板块简版详情（`code` 如 `BK1509`）：返回 `{code, name, pct_chg, main_inflow?, members:[{symbol, code, name, price, pct_chg, amount, turnover, main_inflow?}], source..., as_of...}`；成员按涨幅降序 Top 20；名称/涨幅可从列表缓存匹配（否则用缺省 code 名称或从成员推断）；不存在/无成分返回空列表 + 正常结构。
 - 缓存 TTL：交易中 30s / 非交易 5min；前端 `#/sector/:code` 简页（标题 + 返回 + 成分表 + 点击个股去详情）。
+- `code` 现支持 `BKxxxx`（东财）、`new_xxx`（新浪行业）、`gn_xxx`（新浪概念）、`diyu_xxx`（新浪地域）、`hangye_xxx`（新浪分类行业）；后三类详情返回 `members_total/members_partial/stats` 与 `source=sina`，详见 3.52。
 
 ### 3.7 `GET /api/market/movers?metric=speed|change_5m|amount&limit=20`
 - `speed` → `fid=f22`（涨速%）；`change_5m` → `fid=f11`（5分钟涨跌%）；`amount` → `fid=f6`（成交额）。
 - Response 每项：`{symbol, code, name, price, pct_chg, speed, change_5m, amount, turnover, main_inflow, main_inflow_ratio}`；带 `metric`, `label`, provenance。排序为对应指标降序（成交额为降序；不提供跌幅榜，异动雷达关注正异动，后续可加）。
 - 缓存 TTL：交易中 15s / 非交易 5min。
 
-### 3.8 `GET /api/market/moneyflow?limit=10`
-- 返回 `{inflow:[...], outflow:[...]}`，每项 `{symbol, code, name, price, pct_chg, main_inflow, main_inflow_ratio, amount}`；`inflow` 按 `fid=f62, po=1`；`outflow` 按 `fid=f62, po=0`；`limit` 1–20。
-- 说明：当前为“今日主力净流入”排行（估算口径，超大单+大单）；3/5 日窗口待数据验证后加，字段接口保持可扩展（后续加 `period`）。
-- 缓存 TTL：交易中 20s / 非交易 10min。
+### 3.8 `GET /api/market/moneyflow?limit=10&period=today|3d|5d`
+- `period` 默认 `today`，支持 `today` / `3d` / `5d`，其他值 400（`period 仅支持 today / 3d / 5d`）；`limit` 1–20（默认 10）。
+- 返回 `{period, period_label, pct_label, limit, inflow:[...], outflow:[...], trade_date, source..., is_demo, stale...}`；每项 `{symbol, code, name, price, pct_chg, volume:null, amount:null, turnover:null, pe:null, volume_ratio:null, change_5m:null, speed:null, main_inflow, main_inflow_ratio}`（多日窗口非盘中字段为 null）；`inflow` 按对应 fid 正序、`outflow` 倒序。
+- **字段映射（参考 AkShare `stock_fund_flow_individual_rank_em`）**：
+  - `today`：`fid=f62`，fields `f2,f3,f12,f13,f14,f62,f184` → `pct_chg=f3`、`main_inflow=f62`、`main_inflow_ratio=f184`；
+  - `3d`：`fid=f267`，fields `f2,f12,f13,f14,f127,f267,f268` → `pct_chg=f127`（3日涨跌幅）、`main_inflow=f267`、`main_inflow_ratio=f268`；
+  - `5d`：`fid=f164`，fields `f2,f12,f13,f14,f109,f164,f165` → `pct_chg=f109`（5日涨跌幅）、`main_inflow=f164`、`main_inflow_ratio=f165`。
+  - 额外请求 `f13` 用于 `em_symbol` 生成 `sh./sz./bj.` 前缀；多日窗口 `pct_chg` 是周期涨跌幅，不是当日涨跌幅；unknown period 在 provider 层抛 `ProviderError`。
+- 服务层 `SituationService.get_moneyflow(limit, period)`；缓存 key `moneyflow:{period}:{limit}`；东财失败/冷却时走 stale 缓存→演示数据（`is_demo=true`），演示 3/5 日数据由 `DemoRealtimeProvider.moneyflow(limit, td, period)` 确定性生成。
+- 缓存 TTL：交易中 20s / 非交易 10min；前端 `MoversFlowPanel` 资金流 tab 有「今日 / 3日 / 5日」chips，表头按 `pct_label` 切换，脚注按 `period_label` 显示；见 3.53（D-057）。
+- 说明：东财 `clist` 对开发 IP 仍限流，3/5 日真实返回尚未现场复核；不得把演示数据当作真实资金动向。
 
 ### 3.9 `GET /api/market/news?limit=30`
 - Response `{items:[{id, title, summary, published_at, url, source:"新浪财经", tags:[...]}], source, source_label, is_demo, stale, as_of, trade_date?}`。
@@ -592,6 +601,65 @@ MarketStatus:
 - **词典/教程/文库**：`glossary.ts` 增 `learning-progress`、`data-backup`（共 55 条），更新 `daily-review`/`decision-journal` 过期说明；`docs/tutorial/00-start-here.md` 第一周六个任务、自测/进度/设置备份说明同步。
 - **测试与实测**：`backend/tests/test_daily_learning_backup.py` 3 项；全量 74 passed；build 通过。Electron 实测：学习中心进度/任务/章节自测提交与自评/仅查看不记录/概念已读/localStorage 迁移、设置页导出/无效文件/合并导入/覆盖恢复原备份计数一致、实验档案 JSON+MD 均在、0 console error/0 ≥400（详见 D-051 与 implementation-plan）。
 
+### 3.48 学习中心经典专著研读：Luenberger《投资科学》+ Hull《期权、期货及其他衍生品》（S4-009，D-052）
+- **章节**：`docs/tutorial/` 新增 12 讲原创中文讲义：投资科学 `10-investment-science-cashflow`（order 11）、`11-investment-science-utility-portfolio`（12）、`12-investment-science-capm-apt`（13）、`13-investment-science-performance`（14）、`14-investment-science-derivatives`（15）、`15-investment-science-risk-capstone`（16），category `投资科学`；Hull `16-hull-futures-hedging`（17）、`17-hull-rates-swaps`（18）、`18-hull-options-binomial`（19）、`19-hull-bsm-greeks`（20）、`20-hull-volatility-strategies`（21）、`21-hull-credit-risk-var`（22），category `Hull 衍生品`。每讲含 frontmatter `title/order/summary/category`、学习目标、核心概念/公式/数值示例、在软件里动手/纸面推演、常见误区、`## 自测题` + `### 参考答案`、下一步；`DocsService` 自动枚举与返回 `read_minutes`，无需后端接口改动。
+- **前端**：`LearnPage.tsx` 新增 `BookTrackDef`/`BOOK_TRACKS` 两书定义与「经典专著研读」区域（书系卡 + 进度 x/6 + 讲义卡片），`stagedSlugs` 合并基础阶段与书系 slug，Hero/统计 fallback 22、PageHeader 副标题、Guide 说明更新；`styles.css` 新增 `.learn-book-tracks/.learn-book-track*`；`CommandPalette` 关键词扩展；`SettingsPage` 学习中心计数更新为 10 章基础 + 12 讲经典 + 69 词条。学习进度、自测、概念已读、备份自动覆盖新章节。
+- **词典/教程**：`glossary.ts` `GLOSSARY_CATEGORIES` 增「经典金融理论」，新增 14 词条（`time-value-npv`、`bond-duration-convexity`、`expected-utility`、`efficient-frontier`、`capm-apt`、`performance-attribution`、`forward-futures-pricing`、`interest-rate-swap`、`binomial-option-pricing`、`black-scholes-merton`、`option-greeks`、`volatility-smile`、`value-at-risk`、`credit-risk-cds`），每条含 docSlug 到新讲义；共 69 条/8 类；`docs/tutorial/00-start-here.md` 更新学习中心说明与两书阅读路径；**全部原创导读、非原书照抄；衍生品章节仅理论、不接入交易/回测、不构成投资建议**。
+- **验证**：文档审计 22 章、69 词条无坏链/重复；`npm run build:ui` 通过；`pytest` 74 passed；Electron 0 console error/0 ≥400（22 章/2 书系/自测解析/8 类 69 词条实测）。
+
+### 3.49 日志与诊断包（PLT-003，D-053）
+- **后端**：`diagnostics.py`：`EventLog(<data_dir>/logs/events.jsonl, max_items=300)`（线程安全 deque + JSONL append；消息清洗 ≤300；>512KB 压缩为最近 300；读取容忍损坏行）；`AppServices.events` 注入 `ProviderRegistry.event_sink`；`ProviderRegistry.mark_error` 记 provider warning；`main.py` `ServiceError` handler 记 api 事件（4xx info/5xx warning），未处理 `Exception` handler 记 error 并返回统一 JSON 500；`ProviderRegistry.snapshot()` 补全 10 个 provider（新增 `eastmoney_flow/report/f10`）；`Settings.logs_dir`。
+- **诊断包**：`GET /api/system/diagnostics?limit=100`（clamp 1..300）→ `format:"tradegame-diagnostics", version:1, generated_at, app, system, data{data_dir,cache,watchlist_count,alerts_rules,alert_log_total,journal_total,learning_counts,screener_pool,screener_presets,directories{daily,experiments,research,logs},tracked_dirs_total_bytes,logs_events}, recent_events, privacy_note, read_only`；`GET /api/system/diagnostics/export` → `{ok, filename, format, content_type, generated_at, size_bytes, content, summary{providers,events,daily_files,experiments}, privacy_note}`；所有字符串中用户 home 目录替换为 `~`；不包含自选备注/复盘日志正文/API Key/账户信息。
+- **前端**：`DiagnosticsPanel.tsx` 挂 `SettingsPage`：摘要 4 格（数据源数/异常、数据体积、最近事件数、生成时间）、导出诊断包 JSON、刷新最近事件、折叠事件列表（level/category/time/message）；`types.ts` 增诊断类型；CSS `.diagnostics-*`/`.diag-*`。
+- **测试**：`backend/tests/test_diagnostics.py` 2 项（EventLog 环形/落盘/重读/截断；bundle/export/providers 10/隐私不含私人内容/400 与 provider 事件/导出事件/limit）；全量 pytest 76 passed；Electron `#/settings` 实测 10 providers、触发 400 后事件记录、导出诊断包成功（故意触发的 400 除外无错误）。
+
+### 3.50 自动化回归：前端单测 + Electron 冒烟脚本（PLT-007，D-054）
+- **前端单测**：`tests/frontend/core.test.mjs`（`node:test` + Vite SSR `ssrLoadModule`，无新增依赖）：`format.ts`、`metrics.ts`、`indicators.ts`（公式/边界/参数默认值/无前视前缀一致性）、`glossary.ts` + `docs/tutorial`（69 词条/8 类/14 经典金融理论/22 章/frontmatter/标准章节/docSlug/related 链接）。
+- **Electron 冒烟**：`scripts/smoke-electron.cjs`（Node 22+ 内置 fetch/WebSocket 直连 CDP，无 Playwright 依赖）：连接 `--remote-debugging-port=9333`，只读巡检 19 个路由/页签（全景、行情 5 tab、基金、实验室、回测、日常 4 页签、学习中心 22 章/2 书系、投资科学01/Hull BSM04 自测题解析、词典 69/8 类、BSM 词条延伸阅读、设置备份/诊断/10 providers），收集 console error/exception/HTTP>=400，JSON 报告且非零退出；`package.json` 增 `test:ui`、`smoke:electron`、`verify`。
+- **验证**：`npm run test:ui` 5/5 passed；`smoke:electron` 19/19 ok 0 错误；pytest 76 passed；`build:ui` 通过。
+
+### 3.51 A 股法定节假日交易日历（S1-024，D-055）
+- **数据**：`scripts/build_cn_trade_calendar.py`（AkShare `calendar_trade_date_hist_sina`，兼容旧名）生成 `backend/tradegame_backend/data/cn_trade_dates.json`（2018-01-01~2026-12-31，2184 交易日，source/fetched_at/start/end/available_last_date）。
+- **后端**：`trading_calendar.py`（`is_trade_day`/`previous_trade_day`/`describe_calendar`/`calendar_meta`；范围外工作日回退并标 `covered=false`）；`realtime.latest_trade_date/get_market_status` 使用交易日历：节假日与周末 `closed/休市/is_trading=false`，交易日 09:15 前 `trade_date` 为上一交易日、之后为当日；`/api/market/status` 增 `is_trade_day`/`calendar`；`/api/system/status` 增 `trading_calendar`；预警轮询、复盘草稿、缓存 TTL 等统一使用该状态。
+- **前端/词典**：`types.ts` `MarketStatus`/`SystemStatus` 扩展；`SettingsPage` 运行环境显示交易日历范围、路线图更新；`glossary.ts` `market-status` 更新；教程 `01-market-and-rules` 更新；巡检报告标注已修复。
+- **验证**：`test_trading_calendar.py` 3 项（2026 国庆/春节/周末、2026-10-08 各时段、最新交易日、超范围回退、API/system 状态）；全量 pytest 79 passed；`npm run verify` 通过；Electron 状态 `is_trade_day:true`/`calendar.covered:true` 与设置页显示正确；`smoke:electron` 19/19。
+
+### 3.52 东财板块限流：概念 / 地区 / 行业新浪真实备用源（S1-018 部分，D-056）
+- **背景**：东财 `push2.eastmoney.com/api/qt/clist/get` 仍对当前 IP 限流（`RemoteDisconnected`）；此前仅行业板块有新浪备用源（`newSinaHy.php`，`new_xxx` 代码），概念 / 地区在东财限流时回退演示数据。2026-12-21 实测新浪分类板块接口 `https://money.finance.sina.com.cn/q/view/newFLJK.php?param=class|area|industry` 可返回概念（`gn_xxx`，172 个）/ 地区（`diyu_xxx`，31 个）/ 分类行业（`hangye_xxx`，84 个）的涨幅、领涨股等字段。
+- **`SinaAltProvider`（`realtime.py`）**：
+  - `_fetch_raw(cache_key, url, params)`：按 `(cache_key)` 缓存原始解析字典 30 秒（`_lock` 线程安全）；解析文本首 `{` 至末 `}`；每行按逗号拆分至少 13 段（`code,name,count,avg_price,?,pct_chg,inamount,outamount,lead_symbol,lead_pct_chg,lead_price,lead_pct2,lead_name`）。
+  - `_industry_raw()` → `newSinaHy.php`（`new_xxx` 传统行业）；`_class_raw(kind)` → `newFLJK.php`，`concept→param=class`、`region→param=area`、`industry2→param=industry`；`_boards_from_raw()` 输出 `{code,name,pct_chg(2 位),main_inflow:null,lead_stock:{symbol,code,name,pct_chg}}`，按 `pct_chg` 降序；`get_alt_boards(kind,limit)` 分派 concept/region/industry。
+  - `_raw_for_code(code)` 按前缀选择缓存：`gn_→concept`、`diyu_→region`、`hangye_→industry2`、其余 `new_→industry`；`_parts_for_code` 先精确查找，未命中时按小写不区分大小写回查（新浪部分概念 code 含大写，如 `gn_CXOgn`）；`get_sector_info(code)` 返回规范 `code=parts[0]`（可把请求的小写 `gn_cxogn` 归一为 `gn_CXOgn`）、`name/pct_chg/main_inflow:null/lead_stock`；不存在抛 `ProviderError`。
+  - `get_industry_members(code,limit)` 走 `Market_Center.getHQNodeData?node=<code>&sort=changepercent&asc=0&num=limit`（`gn_`/`diyu_` 节点同样支持）；`get_industry_count(code)` 走 `Market_Center.getHQNodeStockCountSimple?node=<code>`（失败返回 null，不阻断）。
+- **`SituationService`（`situation.py`）**：
+  - `get_sectors(kind,limit)`：`always_try=True`，fetch 内先检查 `not force_demo and registry.available("eastmoney_list")` 再调用东财；失败记录 `primary_error/primary_latency` 后调用 `sina_alt.get_alt_boards(kind,limit)`。返回 `{kind,label,items,trade_date,_source:"sina",_source_label:"新浪财经（备用源）",_primary_error,_primary_latency_ms}`；`label` 为 `行业板块（新浪备用源）` / `概念板块（新浪备用源）` / `地域板块（新浪备用源）`。`_cached` 将主源错误记为 `eastmoney_list` error（冷却 120s 或按错误消息 90/300s）、将 `sina` 记 ok；若新浪也失败则回退缓存或演示。冷却期内 fetch 会因 `available("eastmoney_list")==false` 直接跳过东财而走新浪，避免继续撞限流。
+  - `get_sector(code)`：正则 `(?:new_|gn_|diyu_|hangye_)[A-Za-z0-9_]+` 识别新浪代码；fetch 先 `get_sector_info(code)` 取规范化 `info["code"]`，再用规范 code 调 `get_industry_count/members(code,100)`（总数更少时截断）；返回 `members/lead_stock/members_total/members_partial/stats` 与 `source_label=新浪财经（备用源）`；缓存键用 `cache_code=board_code.lower()`；新浪失败回退缓存/演示。`BKxxxx` 路径保持不变；其他非法代码 400 文案列出 `BKxxxx/new_xxx/gn_xxx/diyu_xxx/hangye_xxx`。
+- **前端/文案/词典**：`SectorPage` 说明区分三类新浪来源与「无主力净流入显示 —」；`SectorPanel` 看什么/口径/脚注同步（东财 Top 20，新浪最多 100）；`glossary.ts` `sectors` 更新；`daily/review.py` 复盘 `sectors` 说明改为三类均回退新浪、无主力净流入显示 —。
+- **本题未做/限制**：资金流排行（`clist` f62）与个股资金流（`fflow`）保留 stale 缓存 → 明确标注的演示数据策略（限流冷却照常记录），未接入定义/字段不一致的新浪/同花顺资金流；资金流 3/5 日窗口在本批次尚未实现（**2026-12-21 D-057 已补，见 3.53**）；风格板块无接口。
+- **测试与实测**：新增 `backend/tests/test_sector_fallback.py` 3 项：① `test_sina_alt_boards_and_info_from_classification_cache`（假 `_fetch_raw` 覆盖概念/地区/行业 + 混合大小写 `gn_cxo`→`gn_CXO`、排序、领涨股、缺失报错）；② `test_sectors_concept_region_sina_fallback_and_sector_detail`（东财抛错 → 三类列表 200 且 `source=sina`/label 正确、`main_inflow=null`、`eastmoney_list` 记 error；概念/地区详情 `gn_`/`diyu_` 200 含 40 只总数、partial 口径、非法代码 400）；③ `test_sectors_fallback_still_works_when_eastmoney_in_cooldown`（预置 `eastmoney_list` error 冷却，确认不调用东财仍返回概念新浪列表）。全量 pytest **82 passed**；`npm run test:ui` 5/5；`npm run build:ui` 通过；真实网络探针（2026-12-21 盘后）：行业/概念/地区列表均 `source=sina`（如概念 信息安全 +8.19% 拓尔思、地域 安徽省 +2.69%、行业 飞机制造 +5.17%）；详情 `gn_CXOgn` 与 `gn_cxogn` 均归一为 `gn_CXOgn`（CXO概念，24/24 成分）、`gn_xxaq` 信息安全 15/15、`diyu_310000` 上海市 100/446 partial、`new_zzhy` 造纸行业 24/24。Electron 实测：概念/地区 tab 显示 `新浪财经（备用源）` 与 12 条真实板块，点击信息安全进入 `#/sector/gn_xxaq`（15 行、全部 15 只口径、`main_inflow` 显示 —、无演示警示），`#/sector/gn_CXOgn` 与 `#/sector/gn_cxogn` 均显示 CXO概念 24 行与新浪备用源徽标；0 控制台错误/0 ≥400；`smoke:electron` 19/19。
+- **文档**：`docs/decisions.md` D-056、`work-items.md` S1-018/S1-008/R-003/S2-007、`implementation-plan.md`、`README.md`、`AGENTS.md`、`docs/product/system-audit-2026-12-20.md`、`docs/research/data-sources-phase1.md`（顶部更新说明）。
+
+### 3.53 资金流排行 3日 / 5日窗口（S1-010 部分，D-057）
+- **后端**：`realtime.py` 增 `MONEYFLOW_PERIODS`（today/3d/5d 的 fid、fields、pct/flow/ratio 字段）与 `EastmoneyRealtimeProvider.get_moneyflow_top(period, po, limit)`；多日 items 非盘中字段 null，`pct_chg` 取窗口涨跌幅（f127/f109）；`get_top` 保留给异动雷达。`DemoRealtimeProvider.moneyflow(limit, trade_date, period)` 用 `_seed_for(symbol, date, f"demo-moneyflow-{period}")` 确定性生成 3/5 日数据（与今日不同）。`SituationService.get_moneyflow(limit, period)` 校验三值、返回 `period_label`/`pct_label`、缓存键 `moneyflow:{period}:{limit}`；`api.py` `/market/moneyflow` 增 `period` 参数（默认 today）。
+- **前端**：`MoversFlowPanel.tsx` 增 `FLOW_PERIODS` 周期 chips（今日/3日/5日，`aria-pressed`），`useLiveApi` 依赖 `flowPeriod`；表头第三列用 `moneyflow.data.pct_label ?? '涨跌幅'`；脚注 `{period_label}主力净流入排行…`；口径说明写明多日窗口为东财按周期汇总、不是简单外推/复合收益，限流回退缓存或演示。`types.ts` `MoneyFlowResponse` 增可选 `period_label`/`pct_label`。
+- **词典**：`main-inflow` 增全景今日/3日/5日字段、周期汇总 caveat 与 3/5 日限流标注。
+- **测试**：新增 `backend/tests/test_moneyflow_periods.py` 2 项：`test_moneyflow_demo_periods`（三周期 200/字段/标签/limit/排序/symbol/确定性/默认 today/非法 period 400）与 `test_eastmoney_moneyflow_top_field_mapping`（假 `_clist` 断言 fid/fs/fields/pz/po、f13、f3 哨兵值、周期字段、null 字段、未知周期 ProviderError）。全量 pytest 84 passed；`npm run test:ui` 5/5；`npm run build:ui` 通过。
+- **实测**：Electron 真实模式（东财 `clist` 限流→source=demo 徽标）：资金流 tab 今日/3日/5日 chips 切换后表头 `涨跌幅`/`3日涨跌幅`/`5日涨跌幅` 与脚注 `今日/3日/5日主力净流入排行` 正确，净流出 Top 8 正常，`/api/market/moneyflow?limit=8&period=3d|5d` 均 200；0 控制台错误/0 ≥400；`smoke:electron` 19/19。限制：真实东财 3/5 日字段因限流未现场复核（映射来自 AkShare）；真实备用源未接入，东财失败仍回退 stale/演示。
+
+### 3.54 性能基线本地采样与展示（PLT-004，D-058）
+- **后端**：新增 `performance.py`：`RequestMetrics(max_samples=1000)` 线程安全环形缓冲；`record(method, route, status, duration_ms)` 仅存路由模板/状态/耗时；`percentile` 最近秩 p50/p95/p99；`summary` 输出 overall（保留样本 p50/p95/p99/max/avg + 生命周期 total_requests/error_requests + samples_kept/capacity）与按 `(method, route)` 汇总的路由列表（默认 top 50，`routes_limit` 1–100）；`build_performance_snapshot` 输出 `tradegame-performance` v1（`app/runtime/requests/notes`）。`main.py`：`TRADEGAME_PROCESS_STARTED_AT`（electron 注入 epoch）→ `boot_seconds`/`boot_basis=electron_spawn`，否则 `module_import`；HTTP middleware 仅记录 `/api/*` 的路由模板（`request.scope["route"].path`）与状态/耗时，不记录查询串/请求体/响应体；`AppServices.performance`；`GET /api/system/performance?routes=50`（`routes` 由 `RequestMetrics.summary` 钳制 1–100）。`diagnostics.build_bundle` 增 `performance`（top 20）并在 `privacy_note` 说明。
+- **前端**：`src/lib/perf.ts` 采集 navigation/paint、`tg:app-mounted`（App `useEffect`）、`tg:first-api-response`（`api/client.ts` 首个成功响应）、前端 API 调用耗时/错误、`PerformanceObserver('longtask')`、`performance.memory`、resource 统计；暴露 `window.__tradegamePerf.snapshot()`；`api/client.ts` 用 try/finally 记录每次请求耗时且不改变错误处理。`PerformancePanel.tsx` 挂设置页（诊断面板之后）：4 张摘要卡、后端路由延迟表、前端会话明细、采样说明、刷新采样；`types.ts` 增 `PerformanceSnapshot/PerformanceRouteStat/PerformanceRequestsSummary`；`styles.css` 增 `.performance-panel/.perf-*`；`smoke-electron.cjs` 设置页断言性能面板；`scripts/perf-baseline.cjs` + `npm run perf:baseline`。
+- **测试与实测**：`backend/tests/test_performance.py` 2 项（`RequestMetrics` 分位数/路由/环形/重置/boot 计时；API middleware 路由模板聚合 `/api/docs/{slug}`、4xx 计数、`/api/system/performance` 数值、routes 钳制、diagnostics `performance` 与隐私）；全量 pytest **86 passed**；`npm run test:ui` 5/5；`npm run build:ui` 通过；`smoke:electron` 19/19。冷启动基线（2026-12-21，Windows 11 / Python 3.12.12 / Electron 45.8.2 / 1440×900 / 真实模式）：后端 boot 0.839s（electron_spawn），进程派生 → app mounted 3.33s、FCP 3.36s、首个 API 响应 3.50s；页内 DOMContentLoaded/load 171.7ms、FCP 296ms、首个 API 响应 436ms、长任务 2 个（129ms/最大 77ms）、JS 堆 12.78MB；启动 18 个 API 请求 p50 161.75ms / p95 534.18ms / 0 错误。运行期设置页：首个 API 响应 534ms、页面挂载 328ms、FCP 368ms、后端 p95 679–793ms、刷新采样计数 19→21、0 控制台错误/0 ≥400；`npm run perf:baseline` 输出 ok=true。
+- **局限**：采样在内存、最多 1000 条、重启清零；不是 APM/持续监控与自动门禁；总体 total/error 为生命周期计数而分位/路由基于保留样本；最近秩分位无插值；冷启动受本机缓存/杀毒/网络影响；未采集 Electron 主进程/后端 RSS；前端 longtask/memory 依赖 Chromium。
+
+### 3.55 无障碍与色觉友好（PLT-005，D-059）
+- **偏好模块**：`src/lib/a11y.ts`：`A11Y_STORAGE_KEY='tg.a11y.v1'`、`DEFAULT_A11Y_PREFS={density:'comfortable',dirGlyphs:true,reduceMotion:false}`、`normalizeA11yPrefs` 容错、`loadA11yPrefs`/`saveA11yPrefs`（写 localStorage + 派发 `tg-a11y-changed`）、`initA11yPrefs`（main.tsx 启动调用，设置 `<html data-density/data-dir-glyphs/data-reduce-motion>`）、`activateOnKey`（Enter/Space 且忽略子控件事件）。
+- **设置页**：`AccessibilityPanel.tsx` 挂设置页（性能基线之后）：方向符号 开启/关闭、密度 舒适/紧凑、减少动效 跟随系统/减少动效、恢复默认、banner 提示保存成功；仅本机 localStorage，不参与计算、不上传、不进入备份。
+- **CSS**：`--text-faint` `#5f7087→#7b8da4`（对 panel/panel-2 对比度 5.15/4.77:1；text/muted/up/down/accent 亦 ≥4.5:1）；方向 ▲▼ 伪元素（`.num/.stat-value/.stat-card-value/td.num > span` 的 `.up/.down`，排除 `.perf-route-table` 与 `.index-pill-dot`）；`.text-warn`；skip-link（聚焦 top 8px）；全局 `:focus-visible` 2px accent 焦点环 + 可点击行内缩进焦点环；`data-density="compact"` 紧凑内边距/行高/字号/卡片间距；`prefers-reduced-motion` 与 `data-reduce-motion="on"` 缩短动画/过渡与取消平滑滚动。
+- **键盘/语义**：`App.tsx` 增加跳过链接按钮、`main#main-content tabIndex=-1 aria-label`、`aside aria-label`；导航保持 `aria-label`/`aria-current`；`SectorPanel`、`MoversFlowPanel`（异动与资金流表）、`SectorPage` 成分股表、`SectorFinancialCompare` 财务表行加 `tabIndex=0`、`aria-label` 与 Enter/Space 导航；`FactorLabPanel` 两处高相关警告类 `down→text-warn`。
+- **测试/实测**：`tests/frontend/core.test.mjs` 第 6 项（默认值/非法输入回退/部分字段合并）；`smoke-electron.cjs` 设置页断言 `.a11y-panel`。Electron CDP 实测默认 dataset、▲▼ `::after`、装饰点 none、skip-link 聚焦 top 8 与点击聚焦 main-content、aria-current、紧凑 padding/表格行高变化、关闭符号后 none、减少动效 transition 0.15s→1e-05s、恢复默认、板块表首行 Enter 跳转 `#/sector/new_fjzz`；0 控制台错误/0 ≥400；`npm run test:ui` 6/6；`npm run build:ui` 通过；`smoke:electron` 19/19；pytest 86 passed。
+- **局限**：未做读屏软件逐页人工测试与 axe 扫描；自选观察池等复杂行内控件表格未逐行加键盘激活；密度仅两档而非字号滑杆；▲▼ 为 CSS 视觉增强不进入复制文本；对比度抽检核心颜色变量，未全面审计图表色板；显示偏好仅 localStorage 不随备份迁移。
+
 ## 4. 前端设计
 
 ### 4.1 页面与路由
@@ -719,7 +787,7 @@ src/types.ts                           # 新增响应类型
 - 1.2 对应 `S1-005/S1-006/S1-007` 前端、`S1-014` 部分；
 - 1.3 对应 `S1-008/S1-009/S1-010/S1-011/S1-012`、`S2-007` 简版板块页；
 - 1.4 对应 `S1-013/S1-015/S1-016/S1-017`、`PLT-004` 基线。
-- 未在 Phase 1 实现（保持待办）：社区/股吧与模拟舆情（已决策不做）、多日资金流 3/5 日（待验证）、L2 十档/逐笔、风格板块（无接口）、完整快捷键体系、打包安装包。
+- 未在 Phase 1 实现（保持待办）：社区/股吧与模拟舆情（已决策不做）、资金流真实备用源（3/5 日窗口已由 D-057 上线，真实返回待复核）、L2 十档/逐笔、风格板块（无接口）、完整快捷键体系、打包安装包。
 
 ---
 

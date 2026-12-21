@@ -39,10 +39,15 @@ class Settings:
     def daily_reviews_dir(self) -> Path:
         return self.daily_dir / "reviews"
 
+    @property
+    def logs_dir(self) -> Path:
+        return self.data_dir / "logs"
+
     def ensure_dirs(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.daily_reviews_dir.mkdir(parents=True, exist_ok=True)
+        self.logs_dir.mkdir(parents=True, exist_ok=True)
 
     @classmethod
     def from_env(

@@ -65,6 +65,21 @@ async def check_providers(request: Request) -> dict:
     return await asyncio.to_thread(_services(request).check_providers)
 
 
+@router.get("/system/diagnostics")
+async def system_diagnostics(request: Request, limit: int = 100) -> dict:
+    return await asyncio.to_thread(_services(request).diagnostics_bundle, limit)
+
+
+@router.get("/system/diagnostics/export")
+async def system_diagnostics_export(request: Request) -> dict:
+    return await asyncio.to_thread(_services(request).diagnostics_export)
+
+
+@router.get("/system/performance")
+async def system_performance(request: Request, routes: int = 50) -> dict:
+    return await asyncio.to_thread(_services(request).performance_snapshot, routes)
+
+
 @router.get("/instruments")
 async def instruments(
     request: Request,
@@ -183,8 +198,8 @@ async def market_movers(request: Request, metric: str = "speed", limit: int = 20
 
 
 @router.get("/market/moneyflow")
-async def market_moneyflow(request: Request, limit: int = 10) -> dict:
-    return await asyncio.to_thread(_services(request).situation.get_moneyflow, limit)
+async def market_moneyflow(request: Request, limit: int = 10, period: str = "today") -> dict:
+    return await asyncio.to_thread(_services(request).situation.get_moneyflow, limit, period)
 
 
 @router.get("/market/news")

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, FlaskConical, Layers } from
 import { api } from '../api/client';
 import { useLiveApi } from '../hooks/useLiveApi';
 import { navigate } from '../hooks/useHashRoute';
+import { activateOnKey } from '../lib/a11y';
 import type { SectorDetailResponse } from '../types';
 import { PageHeader } from '../components/PageHeader';
 import { PanelShell, DataMeta } from '../components/situation/PanelShell';
@@ -165,9 +166,10 @@ export function SectorPage({ code }: { code: string }) {
         explain={
           <>
             <p>
-              <strong>数据：</strong>行业板块来自东方财富板块列表 / 成分接口；东财限流时自动切换<strong>新浪行业备用源</strong>
-              （来源徽标会显示“新浪财经（备用源）”）——新浪源提供成分股涨幅、最新价、成交额、换手率、市盈率，但
-              <strong>不提供主力净流入</strong>（显示 —）。概念 / 地区板块仍依赖东财板块接口（限流时回退演示数据）。
+              <strong>数据：</strong>行业 / 概念 / 地域板块优先来自东方财富板块列表 / 成分接口；东财限流时<strong>三类板块</strong>都会自动切换
+              <strong>新浪备用源</strong>（来源徽标显示“新浪财经（备用源）”：行业走 newSinaHy，概念 / 地域走 newFLJK，代码分别为
+              <code>new_xxx</code> / <code>gn_xxx</code> / <code>diyu_xxx</code>）。新浪源提供成分股涨幅、最新价、成交额、换手率、市盈率，但
+              <strong>不提供主力净流入</strong>（显示 —）；若新浪备用源也失败则回退缓存或演示数据（带「演示」标记）。
             </p>
             <p>
               <strong>统计口径：</strong>上涨 / 下跌 / 平盘、平均涨跌幅与合计成交额<strong>仅统计下方表格中展示的成分股</strong>
@@ -392,7 +394,10 @@ export function SectorPage({ code }: { code: string }) {
                       <tr
                         key={member.symbol}
                         className="clickable-row"
+                        tabIndex={0}
+                        aria-label={`查看 ${member.name} 详情`}
                         onClick={() => navigate(`/market/${member.symbol}`)}
+                        onKeyDown={(event) => activateOnKey(event, () => navigate(`/market/${member.symbol}`))}
                       >
                         <td className="num muted">{index + 1}</td>
                         <td>

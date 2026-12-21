@@ -67,8 +67,17 @@ export interface MarketStatus {
   phase: string;
   label: string;
   is_trading: boolean;
+  is_trade_day?: boolean;
   trade_date: string;
   server_time: string;
+  calendar?: {
+    source: string;
+    start_date: string;
+    end_date: string;
+    covered: boolean;
+    is_trade_day: boolean;
+    note: string;
+  };
 }
 
 export interface Provenance {
@@ -552,10 +561,64 @@ export interface MoversResponse extends Provenance {
 
 export interface MoneyFlowResponse extends Provenance {
   period: string;
+  period_label?: string;
+  pct_label?: string;
   limit: number;
   inflow: EquityMover[];
   outflow: EquityMover[];
   trade_date: string;
+}
+
+export interface PerformanceRouteStat {
+  method: string;
+  route: string;
+  count: number;
+  error_count: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  max_ms: number | null;
+  avg_ms: number | null;
+  last_ms: number | null;
+  last_status: number;
+  last_at: string;
+}
+
+export interface PerformanceRequestsSummary {
+  count: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  max_ms: number | null;
+  avg_ms: number | null;
+  total_requests: number;
+  error_requests: number;
+  samples_kept: number;
+  sample_capacity: number;
+}
+
+export interface PerformanceSnapshot {
+  format: string;
+  version: number;
+  generated_at: string;
+  app: { name: string; version: string };
+  runtime: {
+    python: string;
+    platform: string;
+    process_uptime_seconds: number;
+    metrics_uptime_seconds?: number;
+    boot_seconds: number | null;
+    boot_basis?: string | null;
+    metrics_started_at: string;
+    process_started_at?: string;
+    sample_capacity: number;
+  };
+  requests: {
+    overall: PerformanceRequestsSummary;
+    routes: PerformanceRouteStat[];
+    routes_total: number;
+  };
+  notes: string[];
 }
 
 export interface NewsItem extends ImportanceFields {
@@ -1800,6 +1863,14 @@ export interface SystemStatus {
   };
   docs_count: number;
   watchlist_count: number;
+  trading_calendar?: {
+    available: boolean;
+    source: string;
+    start_date: string;
+    end_date: string;
+    last_trade_date: string;
+    fetched_at: string;
+  };
   source_policy: string;
   read_only: boolean;
   updated_at: string;
@@ -2374,4 +2445,69 @@ export interface BackupImportResponse {
   warnings: string[];
   counts: Record<string, number>;
   note: string;
+}
+
+export interface DiagnosticsEvent {
+  time: string;
+  level: string;
+  category: string;
+  message: string;
+  detail?: string;
+}
+
+export interface DiagnosticsBundle {
+  format: 'tradegame-diagnostics' | string;
+  version: number;
+  generated_at: string;
+  app: { name: string; version: string };
+  system: {
+    runtime?: Record<string, unknown>;
+    providers: Array<{
+      name: string;
+      label: string;
+      state: string;
+      last_error: string | null;
+      success_count: number;
+      error_count: number;
+    }>;
+    cache?: { files?: number; size_mb?: number; latest_updated?: string };
+    [key: string]: unknown;
+  };
+  data: {
+    data_dir: string;
+    cache: Record<string, unknown>;
+    watchlist_count: number | null;
+    alerts_rules: number | null;
+    alert_log_total: number | null;
+    journal_total: number | null;
+    learning_counts: Record<string, number>;
+    screener_pool: number | null;
+    screener_presets: number | null;
+    directories: Record<
+      string,
+      { dir?: string; files?: number; size_bytes?: number; [key: string]: unknown }
+    >;
+    tracked_dirs_total_bytes: number;
+    logs_events: number;
+  };
+  recent_events: DiagnosticsEvent[];
+  privacy_note: string;
+  read_only: boolean;
+}
+
+export interface DiagnosticsExportResponse {
+  ok: boolean;
+  filename: string;
+  format: string;
+  content_type: string;
+  generated_at: string;
+  size_bytes: number;
+  content: string;
+  summary: {
+    providers: number;
+    events: number;
+    daily_files: number;
+    experiments: number;
+  };
+  privacy_note: string;
 }

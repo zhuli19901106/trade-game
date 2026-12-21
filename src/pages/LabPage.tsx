@@ -816,7 +816,7 @@ export function LabPage({
               <div className="roadmap-card">
                 <span className="badge badge-muted">暂缓</span>
                 <strong>期权隐含波动率</strong>
-                <p>衍生品（期权/期货等）按 2026-12-20 决定暂不作方向；学习中心保留选读章节帮助理解概念与风险。</p>
+                <p>衍生品（期权/期货等）按 2026-12-20 决定暂不作方向；学习中心已提供 07 入门与《期权、期货及其他衍生品》6 讲经典研读（仅理论推演，不接入交易/回测）。</p>
               </div>
             </div>
           </section>
