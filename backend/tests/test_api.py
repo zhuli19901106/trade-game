@@ -454,6 +454,34 @@ def test_funds_overview(client):
     assert fund["metrics"]["max_drawdown"] <= 0
 
 
+def test_etf_profile_endpoint(client):
+    response = client.get("/api/instruments/sh.510300/etf")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["symbol"] == "sh.510300" and body["is_demo"] is True
+    assert body["source"] == "demo" and body["source_label"] == "演示数据"
+    assert body["profile"]["fund_type"].startswith("演示")
+    assert body["premium"]["basis"] == "iopv" and body["premium"]["iopv"] > 0
+    assert body["premium"]["premium_rate"] is not None
+    assert body["tracking"]["available"] is True
+    assert [window["key"] for window in body["tracking"]["windows"]] == ["1y", "3y"]
+    assert len(body["holdings"]["items"]) == 10
+    assert body["fees"]["source"] == "demo" and len(body["caveats"]) >= 4
+
+    bond = client.get("/api/instruments/sh.511010/etf").json()
+    assert bond["tracking"]["available"] is False and "债券" in bond["tracking"]["reason"]
+    assert bond["holdings"]["kind"] == "bond"
+    gold = client.get("/api/instruments/sh.518880/etf").json()
+    assert gold["holdings"]["items"] == [] and gold["holdings"]["note"]
+
+    stock = client.get("/api/instruments/sh.600519/etf")
+    assert stock.status_code == 400
+    fund = client.get("/api/instruments/fund.110022/etf")
+    assert fund.status_code == 400
+    missing = client.get("/api/instruments/sh.999999/etf")
+    assert missing.status_code == 404
+
+
 def test_lab_compare(client):
     response = client.post(
         "/api/lab/compare",

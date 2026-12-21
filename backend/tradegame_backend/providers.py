@@ -240,7 +240,7 @@ class ProviderRegistry:
         "eastmoney_flow": "个股资金流日线（push2 fflow/daykline，按成交金额分档估算）；可能限流，失败时回退缓存或演示数据。",
         "eastmoney_report": "个股研究报告列表（reportapi.eastmoney.com，含机构/评级/盈利预测）；可能限流，失败时回退缓存或演示数据。",
         "eastmoney_f10": "公司概况与主要财务指标（emweb F10：CompanySurvey / ZYZBAjaxNew）；可能限流，失败时回退缓存或演示数据。",
-        "eastmoney_fund": "公募基金净值/累计净值/阶段收益与档案（fund.eastmoney.com pingzhongdata、api.fund lsjz、fundf10 费率页）；失败时逐只回退缓存或演示数据。",
+        "eastmoney_fund": "公募基金与 ETF 净值/累计净值、档案、费率、前十大持仓与指数日线（fund.eastmoney.com pingzhongdata、api.fund lsjz、fundf10、push2his 指数 K 线）；失败时逐只回退缓存或演示数据。",
         "sina": "7×24 财经快讯（新浪直播）；榜单/行业备用数据源。",
         "demo": "离线回退数据：由程序按标的种子模拟，只用于界面演示与流程验证。",
     }

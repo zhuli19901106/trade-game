@@ -9117,3 +9117,71 @@ tr.clickable-row:focus-visible {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ------------------------------------------------------------------ */
+/* ETF profile panel (S5-002)                                         */
+/* ------------------------------------------------------------------ */
+
+.etf-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.etf-panel .tape-head {
+  margin-bottom: 8px;
+}
+
+.etf-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.etf-section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.etf-section .sub-panel-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.etf-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.etf-tracking-table td,
+.etf-holdings-table td {
+  white-space: nowrap;
+}
+
+.etf-details {
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.etf-details summary {
+  cursor: pointer;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.etf-caveats {
+  margin-top: 14px;
+}
+
+@media (max-width: 1000px) {
+  .etf-two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

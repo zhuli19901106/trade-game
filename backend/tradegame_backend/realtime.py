@@ -372,7 +372,7 @@ class TencentProvider:
                     asks.append({"price": ask_price, "volume": ask_volume or 0.0})
 
             amount_wan = num(37)
-            result[symbol] = {
+            item: dict[str, Any] = {
                 "symbol": symbol,
                 "name": parts[1] or symbol,
                 "price": price,
@@ -398,6 +398,23 @@ class TencentProvider:
                 "currency": "CNY",
                 "timestamp": timestamp,
             }
+            # ETF-only quote fields: [61] is instrument kind, [77] provider
+            # premium/discount (%), [78] IOPV estimate, [81] latest unit NAV.
+            # Only attach these for ETF payloads so stock schemas stay unchanged.
+            if len(parts) > 81 and parts[61].strip() == "ETF":
+                iopv = num(78)
+                premium_pct = num(77)
+                if iopv is not None and iopv > 0:
+                    item["iopv"] = iopv
+                    item["premium_rate"] = round(price / iopv - 1.0, 6)
+                elif premium_pct is not None:
+                    item["iopv"] = None
+                    item["premium_rate"] = round(premium_pct / 100.0, 6)
+                else:
+                    item["iopv"] = None
+                    item["premium_rate"] = None
+                item["latest_nav"] = num(81)
+            result[symbol] = item
         if not result:
             raise ProviderError("腾讯行情未返回有效报价")
         return result

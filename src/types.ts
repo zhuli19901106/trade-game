@@ -812,6 +812,127 @@ export interface FundsOverview {
   disclaimer: string;
 }
 
+export interface EtfProfileInfo {
+  full_name: string | null;
+  short_name: string | null;
+  fund_type: string | null;
+  issue_date: string | null;
+  inception_date: string | null;
+  inception_scale: string | null;
+  aum: number | null;
+  aum_date: string | null;
+  shares: number | null;
+  shares_date: string | null;
+  company: string | null;
+  custodian: string | null;
+  managers: string[];
+  dividend: string | null;
+  tracking_target: string | null;
+  benchmark: string | null;
+  objective: string | null;
+  index_symbol: string | null;
+  index_name: string | null;
+}
+
+export interface EtfFees {
+  management_fee: number | null;
+  custody_fee: number | null;
+  sales_service_fee: number | null;
+  subscription_fee_max: number | null;
+  redemption_fee_max: number | null;
+  source: string | null;
+  source_label: string | null;
+  note: string;
+}
+
+export interface EtfPremium {
+  price: number | null;
+  iopv: number | null;
+  premium_rate: number | null;
+  latest_nav: number | null;
+  nav_date: string | null;
+  basis: 'iopv' | 'nav' | null;
+  basis_label: string | null;
+  frequency: string | null;
+  as_of: string | null;
+  source: string | null;
+  source_label: string | null;
+  stale: boolean;
+  note: string;
+}
+
+export interface EtfTrackingWindow {
+  key: string;
+  label: string;
+  start: string;
+  end: string;
+  trading_days: number;
+  tracking_error: number | null;
+  tracking_difference: number | null;
+  fund_return: number | null;
+  index_return: number | null;
+  daily_diff_mean: number | null;
+}
+
+export interface EtfTracking {
+  available: boolean;
+  index_symbol: string | null;
+  index_name: string | null;
+  target: string | null;
+  windows: EtfTrackingWindow[];
+  reason: string | null;
+  method: string;
+  caveats: string[];
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  stale: boolean;
+}
+
+export interface EtfHoldingItem {
+  rank: number;
+  code: string | null;
+  name: string;
+  weight_pct: number | null;
+  shares_wan: number | null;
+  market_value_wan: number | null;
+}
+
+export interface EtfHoldings {
+  kind: string | null;
+  report_date: string | null;
+  period_label: string | null;
+  items: EtfHoldingItem[];
+  top10_weight_pct: number | null;
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  note: string;
+}
+
+export interface EtfProfileResponse {
+  symbol: string;
+  code: string;
+  name: string;
+  exchange: string | null;
+  asset_class: string | null;
+  source: string;
+  source_label: string;
+  is_demo: boolean;
+  stale: boolean;
+  data_note: string | null;
+  notes: string[];
+  updated_at: string;
+  trade_date: string;
+  profile: EtfProfileInfo;
+  fees: EtfFees;
+  premium: EtfPremium;
+  tracking: EtfTracking;
+  holdings: EtfHoldings;
+  caveats: string[];
+  disclaimer: string;
+}
+
 export interface LabMetric {
   symbol: string;
   name: string;

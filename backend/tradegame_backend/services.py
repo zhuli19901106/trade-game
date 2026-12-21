@@ -46,6 +46,8 @@ from .daily.review import DailyReviewService
 from .daily.screener import ScreenerService
 from .diagnostics import EventLog, build_bundle, export_diagnostics
 from .fund_data import EastmoneyFundProvider
+from .etf_data import EastmoneyEtfProvider
+from .etf_service import EtfService
 from .performance import RequestMetrics, build_performance_snapshot
 from .trading_calendar import calendar_meta
 from .research.dataset import ResearchDatasetService
@@ -2318,6 +2320,10 @@ class AppServices:
         self.market = MarketService(self.kline, self.demo)
         self.funds_provider = EastmoneyFundProvider()
         self.funds = FundService(settings, self.registry, self.funds_provider)
+        self.etf_provider = EastmoneyEtfProvider()
+        self.etfs = EtfService(
+            settings, self.registry, self.etf_provider, self.situation.tencent
+        )
         self.lab = LabService(self.kline)
         self.research_datasets = ResearchDatasetService(settings, self.baostock)
         self.factor_lab = FactorLabService(self.research_datasets)

@@ -689,12 +689,32 @@ MarketStatus:
 - **测试/实测**：`backend/tests/test_funds_real.py` 3 项（解析与合并/费率 HTML、真实模式指标+星级+缓存+stale、部分失败 mixed + registry 健康 + force_demo 不触网）；`test_diagnostics.py` 与 `smoke-electron.cjs` 更新为 11 provider；`tests/frontend/core.test.mjs` 与 smoke 更新为 70 词条（`test:ui` 6/6、smoke 19/19、`funds` 等待真实接口 4.5s）。2026-12-21 真实模式 10/10 真实、约 1.88s、`as_of=2026-12-21`；Electron `#/funds` 实测真实净值、无演示徽标/无 4xx；全量 pytest 96 passed。
 - **局限**：数据源为公开非官方接口、可能限流/改版；累计净值未按红利再投资复利；阶段收益按自然日窗口近似；各基金净值日期不同步；费率回退目录值可能非最新；星级为小样本自造教学口径，非晨星官方评级、不构成投资建议。
 
+### 3.60 ETF 折溢价 / 跟踪误差 / 费率 / 前十大持仓（S5-002，D-064）
+- **腾讯 ETF 报价字段（`realtime.py` `TencentProvider.get_quotes`）**：仅当报价字段 61 为 `ETF` 时附加：`iopv`=字段 78（IOPV 估值）、`premium_rate`=优先 `price/iopv − 1`（小数）否则字段 77/100、`latest_nav`=字段 81（最新披露单位净值）；其他品种响应字段不变。收盘后为最后快照，盘中随时间变化。
+- **数据层 `backend/tradegame_backend/etf_data.py`**：
+  - `parse_jbgk_html(html)`：解析 `fundf10.eastmoney.com/jbgk_{code}.html` 的 `table.info`（上游省略部分 `</td>`，按 `<th>/<td>/</tr>` 边界分格）：全称/简称/类型/发行日期/成立日期与规模/净资产规模与日期/份额规模与日期/管理人/托管人/经理（按 `、` 拆分）/成立来分红/管理费/托管费/销售服务费/最高认购与赎回费/业绩比较基准/跟踪标的/投资目标；百分比转小数，`---`→None。
+  - `parse_holdings_js(text, kind)`：解析 `FundArchivesDatas.aspx?type=jjcc|zqcc&code=&topline=10&year=&month=` 的 `var apidata={content:"...",arryear}`；取最新报告期 `<div class='box'>` 的 `tbody` 前 10 行：股票/QDII 9 列取 code/name/weight%(cells[6])/shares_wan(cells[7])/market_value_wan(cells[8])，债券 5 列取 code/name/weight%(cells[3])/market_value_wan(cells[4])；返回 `{kind,report_date,period_label,items}` 或 None。
+  - `parse_etf_index_kline(payload)`：解析 `push2his.eastmoney.com/api/qt/stock/kline/get` 的 `data.klines`（date/open/close/… 取第 3 列收盘）→ `{name, closes}`；`fetch_index_kline` secid：`sh.`→`1.`、`sz.`→`0.`，`klt=101&fqt=1&lmt=800`。
+  - `compute_tracking_window(fund_nav, index_close, window_days, min_periods)`：两序列取共同交易日后切近 N 自然日窗口；日收益差 = 基金累计净值日收益 − 指数日收益；`tracking_error = std(diff, ddof=1)×√252`；`tracking_difference = ∏(1+基金日收益) − ∏(1+指数日收益)`；输出 start/end/trading_days/fund_return/index_return/daily_diff_mean；不足 min_periods（1y=120、3y=500）返回 None。
+  - `EastmoneyEtfProvider.fetch_etf_profile(code, year)`：`pingzhongdata` 全量单位/累计净值（S5-001 解析，累计净值在分红/拆分日近似复权）+ `jbgk` 档案/费率 + 缺失时 `jjfl` 费率回退 + `jjcc`→`zqcc` 持仓；`fundf10` 514/5xx 重试 1 次；可选区块失败只记 `notes`；`pingzhongdata` 为空才抛错。provider 健康复用 `eastmoney_fund`（11 个 provider，`.NOTES` 已含 ETF/持仓/指数日线）。
+  - 指数映射 `INDEX_MAP`：510300→sh.000300、510500→sh.000905、159915→sz.399006、588000→sh.000688、512100→sh.000852、510880→sh.000015；`TRACKING_SKIP_REASONS`：511010 债券指数、518880 黄金9999、513100 纳斯达克100（美元指数需汇率）暂不计算。
+- **服务层 `backend/tradegame_backend/etf_service.py` `EtfService(settings, registry, provider, tencent)`**（`AppServices.etfs`）：
+  - 校验：仅 `get_raw_instrument` 存在且 `type=="etf"`、非 hk/bj/HKD；场外基金（`get_raw_fund`）400 提示去基金页；未知 404。
+  - 缓存与回退：档案缓存交易 6h/休市 24h，行情 30s/1800s，指数日线 12h；档案请求失败标记 `eastmoney_fund` 错误（冷却 120s）并依次回退 stale 缓存（`stale=true`）→ 演示（`is_demo=true`，`data_note` 写原因）；`force_demo=True` 不触网。行情失败用 stale 缓存（`premium.stale=true`、顶层 `stale=true`）或无行情时改由最新披露净值估算；指数日线失败不影响档案/持仓，仅在 `tracking.reason` 说明。
+  - `_premium_block`：优先 `price/iopv − 1`（basis=`iopv`，basis_label「IOPV 实时估值」，frequency「盘中估算 / 收盘快照」，source=tencent）；否则 `price/最新披露单位净值 − 1`（basis=`nav`，frequency「日频（净值披露滞后）」，source=eastmoney_fund，note 说明滞后）；否则 null。返回 price/iopv/premium_rate/latest_nav/nav_date/basis/basis_label/frequency/as_of/source/source_label/stale/note。
+  - `_tracking_block`：无映射返回 `available=false`+`reason`；有映射则取指数收盘并计算 1y/3y 两窗口，`available=any(tracking_error != null)`，附 `method`、3 条 caveats、source=eastmoney_index；不足给原因。`_build_real` 归一化 profile（档案缺失字段以 pingzhongdata 的 aum/managers/name 兜底）、fees（管理/托管/销售/最高认购/最高赎回，含 source/source_label/note）、holdings（空持仓 note 取 provider notes 中的披露原因，股票/债券 kind 保留）、顶层 `source="eastmoney_fund"`、`source_label="东方财富（基金）+ 腾讯行情"`（有 IOPV 时）或「东方财富（基金）」、`data_note` 汇总缓存/行情回退/“暂不可用”类 notes（普通持仓说明只进 holdings.note/notes，不误报为错误）、`caveats` 5 条与 disclaimer。
+  - `_build_demo`：按 symbol crc32 确定性生成演示档案/费率/IOPV 折溢价/1y+3y 跟踪窗口/10 只股票（511010 8 只债券、518880 无持仓）、全部区块 `is_demo=true`、source=demo。
+- **API**：`GET /api/instruments/{symbol}/etf`（`api.py`，`asyncio.to_thread` 调 `etfs.get_etf`）；返回字段见 `EtfProfileResponse`（`src/types.ts`）：`symbol/code/name/exchange/asset_class/source/source_label/is_demo/stale/data_note/notes/updated_at/trade_date/profile/fees/premium/tracking/holdings/caveats/disclaimer`。
+- **前端**：`MarketPage` `DetailTab` 增 `etf`，`normalizeTab` 白名单增 `etf`，`etfSupported`（inst 同 symbol、type=etf、非港/北交所）；ETF 时显示第 6 个 tab「ETF 资料」；深链 `#/market/<symbol>?tab=etf`；非 ETF 深链给说明。`src/components/detail/EtfPanel.tsx`：头部来源徽标/缓存徽标/刷新/集市信息；banner 按 demo/stale/info；折溢价 4 卡（最新价、折溢价率≥2% 标 `.text-warn`、IOPV、最新披露净值+日期）+ 口径 footnote + `GlossaryLink etf-premium`；跟踪表（窗口/区间/交易日/年化跟踪误差/跟踪偏离/基金区间收益/指数区间收益）或未计算原因 + 方法/来源 + 折叠 caveats + `GlossaryLink tracking-error`；档案 12+ 字段与费率 5 项双列（`.etf-two-col`）；前十大持仓表（股票/债券，空持仓 callout）；总 caveats+disclaimer；持仓 note、演示/缓存逐处标注。`styles.css` 追加 `.etf-*`（section/two-col/meta/details/tables，1000px 以下单列）。词典 `glossary.ts` 新增 `etf-premium`（行情与交易类，现 71 条/8 类）。
+- **测试/实测**：`backend/tests/test_etf_real.py` 3 项（jbgk 省略 `</td>` + 股票/债券持仓 JS + 指数 K 线解析；`compute_tracking_window` 合成 ±0.1% 手算；`EtfService` 真实折溢价/跟踪/持仓/缓存、511010 NAV 回退与无跟踪、518880 无持仓、缓存过期 stale、失败/force_demo）；`test_api.py::test_etf_profile_endpoint`（demo 200 与 400/404）；`tests/frontend/core.test.mjs` 与 `smoke-electron.cjs` 更新 71 词条，smoke 增 `#/market/sh.510300?tab=etf`（20 路由、`.etf-panel` 文本与 tab 断言）。全量 pytest **102 passed**、test:ui 6/6、build 通过、smoke **20/20**；真实模式实测 510300 折溢价 +0.02%（IOPV 4.0643）与 1y/3y 跟踪误差 3.01%/2.90%，511010 债券持仓 5 只，518880 无持仓，513100 +19.26% 高溢价/无跟踪。
+- **局限**：IOPV 为腾讯估算而非官方净值/PCF；高溢价尤其 QDII 不代表套利机会；累计净值近似复权非红利再投资；指数价格不含股息；债券/黄金/QDII 未覆盖指数日线；持仓季报滞后；`jbgk`/`jjfl` 偶发 514 缺字段显示 `—`；指数/行情源失败走 stale/演示并标注；不构成投资建议。
+
 ## 4. 前端设计
 
 ### 4.1 页面与路由
 
 - `#/`：新的 `SituationPage`（态势全景）取代旧 Dashboard（旧 DashboardPage 删除或改为重定向）；导航标签“全景”（原“总览”）。
-- `#/market/:symbol`、`#/sector/:code`、`#/funds`、`#/lab`、`#/backtest`、`#/learn`、`#/learn/:slug`、`#/learn/glossary`、`#/learn/glossary/:id`（旧 `#/glossary`、`#/glossary/:id` 兼容）、`#/settings`；行情页支持 `?tab=tape|disclosures|fundflow|fundamentals` 深链（见 3.21）。
+- `#/market/:symbol`、`#/sector/:code`、`#/funds`、`#/lab`、`#/backtest`、`#/learn`、`#/learn/:slug`、`#/learn/glossary`、`#/learn/glossary/:id`（旧 `#/glossary`、`#/glossary/:id` 兼容）、`#/settings`；行情页支持 `?tab=tape|disclosures|fundflow|fundamentals|etf` 深链（见 3.21 / 3.60）。
 - 全局 `Ctrl+K` 搜索弹窗（CommandPalette）：数据来源为 `/api/instruments` + 本地页面列表 + `/api/docs` + 本地 `GLOSSARY_ENTRIES`（「概念」分组）；支持键盘上下/回车/Esc；`?` 打开快捷键与帮助弹窗。
 
 ### 4.2 态势全景布局（1440×900 基准）

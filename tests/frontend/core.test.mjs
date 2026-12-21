@@ -210,12 +210,12 @@ test('accessibility preferences: defaults and normalization of invalid stored va
   });
 });
 
-test('glossary and tutorial integrity (70 entries, 8 categories, 22 chapters, no broken doc/related links)', () => {
-  assert.equal(glossary.GLOSSARY_ENTRIES.length, 70);
+test('glossary and tutorial integrity (71 entries, 8 categories, 22 chapters, no broken doc/related links)', () => {
+  assert.equal(glossary.GLOSSARY_ENTRIES.length, 71);
   assert.equal(glossary.GLOSSARY_CATEGORIES.length, 8);
   assert.ok(glossary.GLOSSARY_CATEGORIES.includes('经典金融理论'));
   const ids = new Set(glossary.GLOSSARY_ENTRIES.map((entry) => entry.id));
-  assert.equal(ids.size, 70);
+  assert.equal(ids.size, 71);
   const tutorialDir = path.join(root, 'docs', 'tutorial');
   const slugs = new Set(readdirSync(tutorialDir).filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3)));
   assert.equal(slugs.size, 22);

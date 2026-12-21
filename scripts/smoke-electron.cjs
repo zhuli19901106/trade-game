@@ -88,6 +88,20 @@ const ROUTES = [
     })()`,
   },
   {
+    hash: '#/market/sh.510300?tab=etf',
+    expect: 'ETF profile panel (折溢价 / 跟踪误差 / 费率 / 前十大持仓)',
+    wait: 4500,
+    check: `(() => {
+      const tab = document.querySelector('.detail-tab.active')?.textContent.replace(/\s+/g, ' ').trim() || '';
+      const panel = document.querySelector('.etf-panel');
+      const text = document.body.innerText;
+      return {
+        ok: tab === 'ETF 资料' && !!panel && text.includes('折溢价与净值') && text.includes('跟踪指数与跟踪误差') && text.includes('前十大持仓') && document.querySelectorAll('.detail-tab').length >= 4,
+        tab,
+      };
+    })()`,
+  },
+  {
     hash: '#/lab',
     expect: 'research lab default page',
     wait: 2200,
@@ -143,14 +157,14 @@ const ROUTES = [
   },
   {
     hash: '#/learn',
-    expect: 'learning center: 22 chapters, 2 classic book tracks, 70 glossary entries',
+    expect: 'learning center: 22 chapters, 2 classic book tracks, 71 glossary entries',
     wait: 2200,
     check: `(() => {
       const stats = [...document.querySelectorAll('.learn-stat')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim());
       const tracks = document.querySelectorAll('.learn-book-track').length;
       const cards = document.querySelectorAll('.learn-chapter-card').length;
       return {
-        ok: tracks === 2 && cards === 22 && stats.some((s) => s.includes('22')) && stats.some((s) => s.includes('70')),
+        ok: tracks === 2 && cards === 22 && stats.some((s) => s.includes('22')) && stats.some((s) => s.includes('71')),
         tracks, cards, stats,
       };
     })()`,
@@ -179,12 +193,12 @@ const ROUTES = [
   },
   {
     hash: '#/learn/glossary',
-    expect: 'glossary: 70 entries and 8 category chips incl 经典金融理论',
+    expect: 'glossary: 71 entries and 8 category chips incl 经典金融理论',
     wait: 1800,
     check: `(() => {
       const cards = document.querySelectorAll('.glossary-card').length;
       const chips = [...document.querySelectorAll('.glossary-toolbar .chip-row .chip')].map((x) => x.textContent.trim());
-      return { ok: cards === 70 && chips.includes('经典金融理论') && chips.length === 9, cards, chips };
+      return { ok: cards === 71 && chips.includes('经典金融理论') && chips.length === 9, cards, chips };
     })()`,
   },
   {

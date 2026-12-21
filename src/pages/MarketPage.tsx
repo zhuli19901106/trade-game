@@ -17,6 +17,7 @@ import { TapePanel } from '../components/detail/TapePanel';
 import { DisclosurePanel } from '../components/detail/DisclosurePanel';
 import { FundFlowPanel } from '../components/detail/FundFlowPanel';
 import { FundamentalsPanel } from '../components/detail/FundamentalsPanel';
+import { EtfPanel } from '../components/detail/EtfPanel';
 import { EChart } from '../components/EChart';
 import { SourceBadge } from '../components/SourceBadge';
 import { GlossaryLink } from '../components/GlossaryLink';
@@ -191,10 +192,14 @@ function chartLine(values: (number | null)[], digits: number): (number | string)
   return values.map((value) => (value == null ? '-' : Number(value.toFixed(digits))));
 }
 
-type DetailTab = 'kline' | 'tape' | 'disclosures' | 'fundflow' | 'fundamentals';
+type DetailTab = 'kline' | 'tape' | 'disclosures' | 'fundflow' | 'fundamentals' | 'etf';
 
 function normalizeTab(value: string | null | undefined): DetailTab {
-  return value === 'tape' || value === 'disclosures' || value === 'fundflow' || value === 'fundamentals'
+  return value === 'tape' ||
+    value === 'disclosures' ||
+    value === 'fundflow' ||
+    value === 'fundamentals' ||
+    value === 'etf'
     ? value
     : 'kline';
 }
@@ -670,6 +675,14 @@ export function MarketPage({ symbol, tab: tabFromUrl }: MarketPageProps) {
       !symbol.startsWith('hk.') &&
       !symbol.startsWith('bj.'),
   );
+  const etfSupported = Boolean(
+    inst &&
+      inst.symbol === symbol &&
+      inst.type === 'etf' &&
+      inst.currency !== 'HKD' &&
+      !symbol.startsWith('hk.') &&
+      !symbol.startsWith('bj.'),
+  );
   const digits = digitsForPrice(inst?.quote.price);
   const latestPct = inst?.quote.pct_chg ?? null;
 
@@ -787,6 +800,17 @@ export function MarketPage({ symbol, tab: tabFromUrl }: MarketPageProps) {
         >
           资讯公告
         </button>
+        {etfSupported && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'etf'}
+            className={`detail-tab ${tab === 'etf' ? 'active' : ''}`}
+            onClick={() => selectTab('etf')}
+          >
+            ETF 资料
+          </button>
+        )}
         {stockExtrasSupported && (
           <>
             <button
@@ -816,7 +840,7 @@ export function MarketPage({ symbol, tab: tabFromUrl }: MarketPageProps) {
               ? '指数：分时 + K 线 + 快讯关键词（无盘口/逐笔/公告/资金流/基本面）'
               : inst?.type === 'stock'
                 ? 'A 股：分时 + 五档盘口 + 分时成交 + K 线指标 + 资金流向 + 基本面 + 公告/快讯/研报'
-                : 'ETF：分时 + 五档盘口 + 分时成交 + K 线指标 + 公告/快讯（无个股资金流/基本面）'}
+                : 'ETF：分时 + 五档盘口 + 分时成交 + K 线指标 + ETF 资料（折溢价/跟踪误差/费率/持仓）+ 公告/快讯（无个股资金流/基本面）'}
         </span>
       </div>
 
@@ -1064,6 +1088,14 @@ export function MarketPage({ symbol, tab: tabFromUrl }: MarketPageProps) {
       </div>
       ) : tab === 'tape' ? (
         <TapePanel symbol={symbol} />
+      ) : tab === 'etf' ? (
+        etfSupported ? (
+          <EtfPanel symbol={symbol} />
+        ) : (
+          <div className="panel">
+            <EmptyState message="ETF 资料目前仅支持沪深场内 ETF（指数 / 股票 / 场外基金 / 港股 / 北交所暂不支持）。" />
+          </div>
+        )
       ) : tab === 'fundflow' ? (
         stockExtrasSupported ? (
           <FundFlowPanel symbol={symbol} />

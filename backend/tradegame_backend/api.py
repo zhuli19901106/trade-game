@@ -112,6 +112,11 @@ async def instrument_fundamentals(request: Request, symbol: str) -> dict:
     return await asyncio.to_thread(_services(request).situation.get_fundamentals, symbol)
 
 
+@router.get("/instruments/{symbol}/etf")
+async def instrument_etf(request: Request, symbol: str) -> dict:
+    return await asyncio.to_thread(_services(request).etfs.get_etf, symbol)
+
+
 @router.get("/instruments/{symbol}/disclosures/more")
 async def instrument_disclosures_more(
     request: Request, symbol: str, section: str, offset: int = 0, limit: int = 15
