@@ -153,6 +153,14 @@
 
 ## 5. 交付进展记录
 
+### 2026-12-21 · 资金流备用源探测与个股资金流历史端点修正（S1-018 / S1-010 / S2-004，D-062）
+
+- **探针**：新增 `backend/tradegame_backend/fund_flow_probe.py` + `scripts/probe_fund_flow_sources.py`（手动只读 `--out`）+ `backend/tests/test_fund_flow_probe.py` 2 项；生成 `docs/research/fund-flow-probe-2026-12-21.json|md`：东财 clist/ulist 仍 `RemoteDisconnected`；东财 `push2.eastmoney.com` fflow 返回 1 行、`push2his.eastmoney.com` fflow lmt=30/60 返回完整 30/60 行；新浪板块资金流 `ssl_bkzj_bk` 可用但为板块净流入（全部单口径，不接个股排行）；新浪个股历史缺 r1–r3 分档、当日接口仅日内分档；同花顺 `ggzjl` 返回 401。
+- **修正**：`EastmoneyRealtimeProvider.get_fund_flow` 改为 `push2his` 优先、异常/空回退 `push2` 最新 1 行、双失败抛错走 `_cached` stale/演示；解析/窗口/接口契约不变；S2-004 标 ✅（真实历史可用），S1-010/S1-018 仍部分完成（大盘 clist 排行无同口径备用源）。
+- **实测**：真实 API（临时数据目录、`force_demo=False`）：`sh.600519` `fundflow?days=30` → 200、`source=eastmoney_flow`、`is_demo=false`、30 行（2026-11-10~2026-12-21）、1/3/5/10 日窗口 -3.31/-6.37/-10.67/-17.56 亿；`sz.300750` 30 行、今日 +1.47 亿；`sh.510300` 仍 400 不支持；`/api/market/moneyflow` 仍 `source=demo`（预期，东财 clist 限流）。
+- **验证**：全量 pytest **93 passed**；`npm run test:ui` 6/6；`npm run build:ui` 通过；Electron 详情页 `#/market/sh.600519?tab=fundflow` 实测：来源徽标「东方财富（资金流）」、4 个窗口卡（今日 -3.31 亿 / 3日 -6.37 亿 / 5日 -10.67 亿 / 10日 -17.56 亿，交易日数 1/3/5/10）、超大单净流入 -4.62 亿 / 大单 +1.31 亿、ECharts 柱状图、无演示警示、0 控制台错误；`smoke:electron` 19/19。
+- **待办**：东财 clist 恢复后复核大盘资金流 3/5 日字段；如找到同口径稳定第三源再补备用源并同步词典/测试。
+
 ### 2026-12-21 · 多源行情抽样交叉校验（S1-020，D-060）+ 交易日历覆盖提醒（D-061）
 
 - **后端**：新增 `backend/tradegame_backend/source_validation.py`（腾讯/新浪/东财抽样对比、显式容差、广度 7 项内部一致性、Markdown/JSON 报告）；新增手动只读脚本 `scripts/validate_market_sources.py`（`--out`/`--md-out`）；新增 `backend/tests/test_source_validation.py` 4 项；`trading_calendar.py` 增 `calendar_freshness` 并入 `calendar_meta`，`/api/system/status` 增 `status/days_remaining/refresh_needed/warning/refresh_command`。

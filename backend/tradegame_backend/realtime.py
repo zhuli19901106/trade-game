@@ -1129,20 +1129,45 @@ class EastmoneyRealtimeProvider:
         raise ProviderError("个股资金流目前仅支持沪深 A 股")
 
     def get_fund_flow(self, symbol: str, days: int = 30) -> list[dict[str, Any]]:
-        """Daily stock fund-flow rows (Eastmoney push2 fflow/daykline).
+        """Daily stock fund-flow rows (Eastmoney fflow/daykline).
 
         Kline columns: date, main_net, small_net, medium_net, large_net,
         super_large_net, main_ratio, small_ratio, medium_ratio, large_ratio,
         super_large_ratio, close, pct_chg (amounts in CNY; ratios in %).
+
+        Primary host is push2his.eastmoney.com: as observed on 2026-12-21 the
+        push2 host only returns the latest single row even with lmt=60, while
+        push2his returns the full requested history (lmt=5/30/60 verified).
+        push2 is kept only as a last-resort fallback (single latest row) so a
+        temporary push2his block can still provide today's real snapshot.
         """
         secid = self._flow_secid(symbol)
         limit = max(5, min(int(days), 60))
-        url = (
-            "https://push2.eastmoney.com/api/qt/stock/fflow/daykline/get?"
+        params = (
             f"lmt={limit}&klt=101&secid={secid}&fields1=f1,f2,f3,f7"
             "&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63,f64,f65"
         )
-        payload = self._get_json(url)
+        urls = [
+            "https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get?" + params,
+            "https://push2.eastmoney.com/api/qt/stock/fflow/daykline/get?" + params,
+        ]
+        payload: dict[str, Any] | None = None
+        last_error: Exception | None = None
+        for url in urls:
+            try:
+                candidate = self._get_json(url)
+            except Exception as exc:  # noqa: BLE001 - try next host
+                last_error = exc
+                continue
+            data = candidate.get("data") or {}
+            raw_candidate = data.get("klines") or []
+            if raw_candidate:
+                payload = candidate
+                break
+        if payload is None:
+            if last_error is not None:
+                raise last_error
+            raise ProviderError("东方财富个股资金流未返回数据")
         data = payload.get("data") or {}
         raw = data.get("klines") or []
         rows: list[dict[str, Any]] = []
