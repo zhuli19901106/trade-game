@@ -1870,6 +1870,11 @@ export interface SystemStatus {
     end_date: string;
     last_trade_date: string;
     fetched_at: string;
+    status?: string;
+    days_remaining?: number | null;
+    refresh_needed?: boolean;
+    warning?: string | null;
+    refresh_command?: string;
   };
   source_policy: string;
   read_only: boolean;

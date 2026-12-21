@@ -660,6 +660,12 @@ MarketStatus:
 - **测试/实测**：`tests/frontend/core.test.mjs` 第 6 项（默认值/非法输入回退/部分字段合并）；`smoke-electron.cjs` 设置页断言 `.a11y-panel`。Electron CDP 实测默认 dataset、▲▼ `::after`、装饰点 none、skip-link 聚焦 top 8 与点击聚焦 main-content、aria-current、紧凑 padding/表格行高变化、关闭符号后 none、减少动效 transition 0.15s→1e-05s、恢复默认、板块表首行 Enter 跳转 `#/sector/new_fjzz`；0 控制台错误/0 ≥400；`npm run test:ui` 6/6；`npm run build:ui` 通过；`smoke:electron` 19/19；pytest 86 passed。
 - **局限**：未做读屏软件逐页人工测试与 axe 扫描；自选观察池等复杂行内控件表格未逐行加键盘激活；密度仅两档而非字号滑杆；▲▼ 为 CSS 视觉增强不进入复制文本；对比度抽检核心颜色变量，未全面审计图表色板；显示偏好仅 localStorage 不随备份迁移。
 
+### 3.57 多源行情抽样交叉校验（S1-020，D-060）与交易日历覆盖提醒（D-061）
+- **多源校验模块 `source_validation.py`**：固定样本 `SAMPLE_INDICES` 7 个（上证/深证/创业板/沪深300/中证500/科创50/上证50）与 `SAMPLE_SECURITIES` 5 个（贵州茅台/宁德时代/沪深300ETF/黄金ETF/国债ETF）；`parse_sina_quotes`（新浪简版指数成交额万元×10000、全量个股/ETF 涨跌幅由现价/昨收计算、成交额元）、`fetch_tencent_quotes`（复用 `TencentProvider.get_quotes`，成交额已换算元）、`fetch_eastmoney_quotes`（ulist.np，失败抛错记录）、`FIELD_TOLERANCES`（price abs 0.02 / rel 0.05%；pct_chg abs 0.03pp；amount abs 1万 / rel 0.5%）、`compare_value`/`compare_quotes`/`summarize_rows`、`check_breadth_consistency`（7 项）、`build_validation_report`（`tradegame-source-validation` v1）、`render_markdown_report`、`run_validation(fetchers=..., breadth_fetcher=...)` 支持注入离线测试。
+- **脚本**：`scripts/validate_market_sources.py` 手动只读，`--out` JSON / `--md-out` Markdown；生成 `docs/research/source-validation-2026-12-21.json|md`。2026-12-21 实跑：腾讯/新浪 12/12 可用；东财 ulist/breadth `RemoteDisconnected` 记不可用；Tencent vs Sina price 12/12、pct_chg 12/12、amount 11/12 一致，唯一差异 **创业板指 sz.399006 成交额**（腾讯 3426.70 亿 vs 新浪简版 1267.84 亿，相对差 63.0%），据此明确新浪简版指数成交额不用于两市成交额校验/替代；个股/ETF 成交额差 <0.001%、涨跌幅差 ≤0.005pp 在容差内；东财广度线上内部一致性本次因限流未校验（代码/测试已覆盖）。
+- **交易日历覆盖提醒（D-061）**：`trading_calendar.py` 增 `calendar_freshness(meta, today=None)`（`ok`/`ending_soon`/`expired`/`unavailable`、`days_remaining`、`refresh_needed`、`warning`、`refresh_command`）并并入 `calendar_meta(today=None)`；`/api/system/status.trading_calendar` 含新字段；`SettingsPage` 顶部 `.calendar-warning` 黄色 `role="status"` 提示；`types.ts` 同步。2026-12-21 AkShare `calendar_trade_date_hist_sina` 返回 8797 行、最后 2026-12-31，无 2027 数据；当前提醒剩余 10 天与更新命令 `--end 2027-12-31`。
+- **测试**：`backend/tests/test_source_validation.py` 4 项（新浪解析/单位/涨跌幅；容差与汇总；广度一致性；注入 fetcher 报告与 markdown/降级）；`test_trading_calendar.py` 增 freshness 测试；全量 pytest **91 passed**；前端无逻辑改动（Settings 警告 + 类型），build/test:ui 通过；Electron 设置页显示日历提醒；`smoke:electron` 19/19。
+
 ## 4. 前端设计
 
 ### 4.1 页面与路由

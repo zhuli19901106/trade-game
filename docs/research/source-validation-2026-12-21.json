@@ -1,0 +1,691 @@
+{
+  "format": "tradegame-source-validation",
+  "version": 1,
+  "generated_at": "2026-12-21T11:51:35+00:00",
+  "trade_date": "2026-12-21",
+  "market_status": {
+    "phase": "closed",
+    "label": "已收盘",
+    "is_trading": false,
+    "is_trade_day": true,
+    "trade_date": "2026-12-21",
+    "server_time": "2026-12-21T19:51:34+08:00",
+    "calendar": {
+      "source": "AkShare calendar_trade_date_hist_sina (Sina finance trade calendar)",
+      "start_date": "2018-01-01",
+      "end_date": "2026-12-31",
+      "covered": true,
+      "is_trade_day": true,
+      "note": "内置 A 股交易日历（2018-01-01 ~ 2026-12-31，来源：AkShare calendar_trade_date_hist_sina (Sina finance trade calendar)）"
+    }
+  },
+  "sources": {
+    "tencent": {
+      "available": true,
+      "count": 12,
+      "error": null
+    },
+    "sina": {
+      "available": true,
+      "count": 12,
+      "error": null
+    },
+    "eastmoney": {
+      "available": false,
+      "count": 0,
+      "error": "ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    }
+  },
+  "samples": {
+    "indices": [
+      "sh.000001",
+      "sz.399001",
+      "sz.399006",
+      "sh.000300",
+      "sh.000905",
+      "sh.000688",
+      "sh.000016"
+    ],
+    "securities": [
+      "sh.600519",
+      "sz.300750",
+      "sh.510300",
+      "sh.518880",
+      "sh.511010"
+    ]
+  },
+  "tolerances": {
+    "price": {
+      "abs": 0.02,
+      "rel_pct": 0.05
+    },
+    "pct_chg": {
+      "abs": 0.03,
+      "rel_pct": null
+    },
+    "amount": {
+      "abs": 10000.0,
+      "rel_pct": 0.5
+    }
+  },
+  "comparisons": {
+    "tencent_vs_sina": {
+      "primary": "tencent",
+      "secondary": "sina",
+      "rows": [
+        {
+          "symbol": "sh.000001",
+          "name": "上证指数",
+          "kind": "index",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 3624.26,
+              "secondary": 3624.2613,
+              "diff": 0.0013,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": 0.12,
+              "secondary": 0.12,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 616421180000.0,
+              "secondary": 616421180000.0,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sz.399001",
+          "name": "深证成指",
+          "kind": "index",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 10833.03,
+              "secondary": 10833.03,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": 1.03,
+              "secondary": 1.03,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 743466140000.0,
+              "secondary": 743466130000.0,
+              "diff": 10000.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sz.399006",
+          "name": "创业板指",
+          "kind": "index",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 2365.32,
+              "secondary": 2365.32,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": 1.15,
+              "secondary": 1.15,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 342669700000.0,
+              "secondary": 126784160000.0,
+              "diff": 215885540000.0,
+              "diff_pct": 63.0011,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "diff"
+            }
+          },
+          "status": "diff"
+        },
+        {
+          "symbol": "sh.000300",
+          "name": "沪深300",
+          "kind": "index",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 3987.46,
+              "secondary": 3987.4563,
+              "diff": 0.0037,
+              "diff_pct": 0.0001,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": -0.08,
+              "secondary": -0.08,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 340187740000.0,
+              "secondary": 340187740000.0,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sh.000905",
+          "name": "中证500",
+          "kind": "index",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 6571.8,
+              "secondary": 6571.8049,
+              "diff": 0.0049,
+              "diff_pct": 0.0001,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": 1.45,
+              "secondary": 1.45,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 225145170000.0,
+              "secondary": 225145170000.0,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sh.000688",
+          "name": "科创50",
+          "kind": "index",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 1329.98,
+              "secondary": 1329.9753,
+              "diff": 0.0047,
+              "diff_pct": 0.0004,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": -1.04,
+              "secondary": -1.04,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 79436320000.0,
+              "secondary": 79436320000.0,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sh.000016",
+          "name": "上证50",
+          "kind": "index",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 2766.18,
+              "secondary": 2766.1757,
+              "diff": 0.0043,
+              "diff_pct": 0.0002,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": -0.59,
+              "secondary": -0.59,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 92983520000.0,
+              "secondary": 92983520000.0,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sh.600519",
+          "name": "贵州茅台",
+          "kind": "security",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 1500.93,
+              "secondary": 1500.93,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": -1.02,
+              "secondary": -1.0228,
+              "diff": 0.0028,
+              "diff_pct": 0.2728,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 4398780000.0,
+              "secondary": 4398782221.0,
+              "diff": 2221.0,
+              "diff_pct": 0.0001,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sz.300750",
+          "name": "宁德时代",
+          "kind": "security",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 208.8,
+              "secondary": 208.8,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": 1.7,
+              "secondary": 1.7048,
+              "diff": 0.0048,
+              "diff_pct": 0.2829,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 7662520000.0,
+              "secondary": 7662524387.9,
+              "diff": 4387.9,
+              "diff_pct": 0.0001,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sh.510300",
+          "name": "沪深300ETF华泰柏瑞",
+          "kind": "security",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 4.065,
+              "secondary": 4.065,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": -0.32,
+              "secondary": -0.3188,
+              "diff": 0.0012,
+              "diff_pct": 0.3801,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 4621140000.0,
+              "secondary": 4621138612.0,
+              "diff": 1388.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sh.518880",
+          "name": "黄金ETF华安",
+          "kind": "security",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 7.493,
+              "secondary": 7.493,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": -0.4,
+              "secondary": -0.3988,
+              "diff": 0.0012,
+              "diff_pct": 0.3057,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 2467760000.0,
+              "secondary": 2467760221.0,
+              "diff": 221.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        },
+        {
+          "symbol": "sh.511010",
+          "name": "国债ETF国泰",
+          "kind": "security",
+          "primary_source": "tencent",
+          "secondary_source": "sina",
+          "fields": {
+            "price": {
+              "primary": 141.922,
+              "secondary": 141.922,
+              "diff": 0.0,
+              "diff_pct": 0.0,
+              "tolerance": {
+                "abs": 0.02,
+                "rel_pct": 0.05
+              },
+              "status": "match"
+            },
+            "pct_chg": {
+              "primary": -0.06,
+              "secondary": -0.0641,
+              "diff": 0.0041,
+              "diff_pct": 6.3651,
+              "tolerance": {
+                "abs": 0.03,
+                "rel_pct": null
+              },
+              "status": "match"
+            },
+            "amount": {
+              "primary": 2357210000.0,
+              "secondary": 2357208486.0,
+              "diff": 1514.0,
+              "diff_pct": 0.0001,
+              "tolerance": {
+                "abs": 10000.0,
+                "rel_pct": 0.5
+              },
+              "status": "match"
+            }
+          },
+          "status": "match"
+        }
+      ],
+      "summary": {
+        "symbols": 12,
+        "match": 11,
+        "diff": 1,
+        "missing": 0,
+        "by_field": {
+          "price": {
+            "match": 12,
+            "diff": 0,
+            "missing": 0
+          },
+          "pct_chg": {
+            "match": 12,
+            "diff": 0,
+            "missing": 0
+          },
+          "amount": {
+            "match": 11,
+            "diff": 1,
+            "missing": 0
+          }
+        },
+        "available": true
+      }
+    },
+    "tencent_vs_eastmoney": {
+      "primary": "tencent",
+      "secondary": "eastmoney",
+      "rows": [],
+      "summary": {
+        "symbols": 0,
+        "match": 0,
+        "diff": 0,
+        "missing": 0,
+        "by_field": {
+          "price": {
+            "match": 0,
+            "diff": 0,
+            "missing": 0
+          },
+          "pct_chg": {
+            "match": 0,
+            "diff": 0,
+            "missing": 0
+          },
+          "amount": {
+            "match": 0,
+            "diff": 0,
+            "missing": 0
+          }
+        },
+        "available": false
+      }
+    },
+    "sina_vs_eastmoney": {
+      "primary": "sina",
+      "secondary": "eastmoney",
+      "rows": [],
+      "summary": {
+        "symbols": 0,
+        "match": 0,
+        "diff": 0,
+        "missing": 0,
+        "by_field": {
+          "price": {
+            "match": 0,
+            "diff": 0,
+            "missing": 0
+          },
+          "pct_chg": {
+            "match": 0,
+            "diff": 0,
+            "missing": 0
+          },
+          "amount": {
+            "match": 0,
+            "diff": 0,
+            "missing": 0
+          }
+        },
+        "available": false
+      }
+    }
+  },
+  "breadth_consistency": {
+    "available": false,
+    "sample": null,
+    "checks": [],
+    "all_ok": false,
+    "error": "ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+  },
+  "notes": [
+    "本报告为手动脚本抽样快照（非实时 SLA / 非全量逐笔核对）；盘中刷新、集合竞价、停牌与四舍五入都可能造成小幅差异。",
+    "成交额统一换算为人民币元：腾讯 A 股 quote 字段 parts[37] 原始为万元（×10000）；新浪简版指数第 6 字段为万元（×10000），新浪个股/ETF 第 10 字段直接为元；新浪个股/ETF 涨跌幅由现价/昨收计算，可能与主源四舍五入差 ≤0.01pp。",
+    "东财 ulist/clist 对当前 IP 可能限流：不可用时仅记录错误，不拿演示数据填充对比。",
+    "涨跌家数/涨停跌停/连板来自东财同一套字段，腾讯/新浪没有完全同口径的免费即时对照，因此只做内部一致性校验（涨停≤上涨家数等）并明确标注口径；不可用时如实记录。",
+    "本脚本只读公开行情，不保存请求体/账户信息，也不构成投资建议。"
+  ]
+}

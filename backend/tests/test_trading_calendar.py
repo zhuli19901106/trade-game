@@ -100,6 +100,27 @@ def client(tmp_path):
         yield test_client
 
 
+def test_calendar_freshness_warns_before_coverage_ends():
+    from tradegame_backend.trading_calendar import calendar_freshness
+
+    base = calendar_meta(date(2026, 11, 1))
+    assert base["status"] == "ok" and base["refresh_needed"] is False and base["warning"] is None
+    assert base["days_remaining"] == 60
+
+    soon = calendar_meta(date(2026, 12, 21))
+    assert soon["status"] == "ending_soon" and soon["refresh_needed"] is True
+    assert soon["days_remaining"] == 10 and "2027-12-31" in soon["warning"]
+    assert "2026-12-31" in soon["warning"]
+
+    expired = calendar_meta(date(2027, 1, 4))
+    assert expired["status"] == "expired" and expired["refresh_needed"] is True
+    assert "已过期" in expired["warning"] and "--end 2027-12-31" in expired["warning"]
+
+    missing = calendar_freshness({"available": False, "end_date": ""}, date(2026, 12, 21))
+    assert missing["status"] == "unavailable" and missing["refresh_needed"] is True
+    assert "不可用" in missing["warning"]
+
+
 def test_market_status_endpoint_exposes_calendar(client):
     status = client.get("/api/market/status")
     assert status.status_code == 200
@@ -117,3 +138,4 @@ def test_market_status_endpoint_exposes_calendar(client):
     assert calendar_meta["start_date"] == "2018-01-01" and calendar_meta["end_date"] == "2026-12-31"
     assert calendar_meta["last_trade_date"] == "2026-12-31"
     assert "AkShare" in calendar_meta["source"] or "Sina" in calendar_meta["source"]
+    assert {"status", "days_remaining", "refresh_needed", "warning", "refresh_command"} <= set(calendar_meta)

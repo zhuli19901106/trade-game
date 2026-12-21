@@ -47,8 +47,64 @@ CALENDAR_END: str = str(_CALENDAR.get("end_date") or "")
 CALENDAR_LAST_TRADE_DATE: str = str(_CALENDAR.get("available_last_date") or "")
 
 
-def calendar_meta() -> dict[str, Any]:
+def calendar_freshness(meta: dict[str, Any], today: date | None = None) -> dict[str, Any]:
+    """Assess whether the bundled calendar needs refreshing (S1-024 ops guard)."""
+    ref = today or date.today()
+    available = bool(meta.get("available"))
+    end_text = str(meta.get("end_date") or "")
+    next_year = ref.year + 1
+    try:
+        end_day = date.fromisoformat(end_text)
+        next_year = end_day.year + 1
+    except ValueError:
+        end_day = None
+    command = (
+        "backend\\.venv\\Scripts\\python.exe scripts\\build_cn_trade_calendar.py "
+        f"--end {next_year}-12-31"
+    )
+    if not available or end_day is None:
+        return {
+            "status": "unavailable",
+            "days_remaining": None,
+            "refresh_needed": True,
+            "warning": "内置 A 股交易日历文件不可用：当前按工作日近似，法定节假日可能被误判为交易日。",
+            "refresh_command": command,
+        }
+    days_remaining = (end_day - ref).days
+    if days_remaining < 0:
+        return {
+            "status": "expired",
+            "days_remaining": days_remaining,
+            "refresh_needed": True,
+            "warning": (
+                f"内置 A 股交易日历已过期（覆盖至 {end_text}）：当前已按工作日近似，法定节假日可能被误判为交易日；"
+                f"请更新日历文件（{command}）。"
+            ),
+            "refresh_command": command,
+        }
+    if days_remaining <= 31:
+        return {
+            "status": "ending_soon",
+            "days_remaining": days_remaining,
+            "refresh_needed": True,
+            "warning": (
+                f"内置 A 股交易日历覆盖至 {end_text}（剩余 {days_remaining} 天）；"
+                f"跨年后未更新将退回工作日近似，法定节假日可能被误判。"
+                f"请在新一年休市安排公布后更新日历（{command}）并检查数据源是否已发布新一年数据。"
+            ),
+            "refresh_command": command,
+        }
     return {
+        "status": "ok",
+        "days_remaining": days_remaining,
+        "refresh_needed": False,
+        "warning": None,
+        "refresh_command": command,
+    }
+
+
+def calendar_meta(today: date | None = None) -> dict[str, Any]:
+    base: dict[str, Any] = {
         "available": CALENDAR_AVAILABLE,
         "source": CALENDAR_SOURCE,
         "start_date": CALENDAR_START,
@@ -56,6 +112,8 @@ def calendar_meta() -> dict[str, Any]:
         "last_trade_date": CALENDAR_LAST_TRADE_DATE,
         "fetched_at": str(_CALENDAR.get("fetched_at") or ""),
     }
+    base.update(calendar_freshness(base, today))
+    return base
 
 
 def is_calendar_known(day: date) -> bool:

@@ -153,6 +153,14 @@
 
 ## 5. 交付进展记录
 
+### 2026-12-21 · 多源行情抽样交叉校验（S1-020，D-060）+ 交易日历覆盖提醒（D-061）
+
+- **后端**：新增 `backend/tradegame_backend/source_validation.py`（腾讯/新浪/东财抽样对比、显式容差、广度 7 项内部一致性、Markdown/JSON 报告）；新增手动只读脚本 `scripts/validate_market_sources.py`（`--out`/`--md-out`）；新增 `backend/tests/test_source_validation.py` 4 项；`trading_calendar.py` 增 `calendar_freshness` 并入 `calendar_meta`，`/api/system/status` 增 `status/days_remaining/refresh_needed/warning/refresh_command`。
+- **前端**：`SettingsPage` 顶部显示 `.calendar-warning` 黄色提醒（`role="status"`）；`types.ts` 扩展 `trading_calendar` 类型。
+- **实测/报告**：`scripts/validate_market_sources.py` 生成 `docs/research/source-validation-2026-12-21.json|md`：腾讯/新浪 12/12 可用；东财 `ulist` 与广度 `RemoteDisconnected` 记录不可用未填充演示；Tencent vs Sina price 12/12、pct_chg 12/12、amount 11/12 一致，**创业板指成交额差异 63%**（腾讯 3426.70 亿 vs 新浪简版 1267.84 亿）已记录，禁用新浪简版指数成交额做两市成交额校验；个股/ETF 差异在容差内。2027 日历探测 AkShare 最后仍为 2026-12-31，当前 Settings 提醒剩余 10 天并给更新命令。
+- **验证**：全量 pytest **91 passed**；`npm run build:ui` 通过；`npm run test:ui` 6/6；Electron 实测设置页日历警告正常显示、`smoke:electron` 19/19（0 错误）。
+- **下一步**：资金流/个股资金流真实备用源探针（S1-018/S1-010/S2-004 收尾）→ 2027 日历发布后重跑 `build_cn_trade_calendar.py --end 2027-12-31` 并更新测试。
+
 ### 2026-12-21 · 无障碍与色觉友好（PLT-005，D-059）
 
 - **背景**：全系统巡检遗留 PLT-005（涨跌仅靠红绿、弱化文字对比度偏低、键盘焦点/可点击行激活不统一、缺少显示偏好）。

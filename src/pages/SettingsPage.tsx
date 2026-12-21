@@ -69,6 +69,11 @@ export function SettingsPage() {
       />
 
       {checkError && <div className="banner banner-warn">{checkError}</div>}
+      {data?.trading_calendar?.warning && (
+        <div className="banner banner-warn calendar-warning" role="status">
+          {data.trading_calendar.warning}
+        </div>
+      )}
       {status.loading && !data && <LoadingState text="正在读取系统状态…" />}
       {status.error && !data && <ErrorState message={status.error} onRetry={status.reload} />}
 

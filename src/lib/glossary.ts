@@ -35,7 +35,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     ],
     source: '后端 `realtime.get_market_status` / `latest_trade_date` 结合 `trading_calendar.py` 与内置 `data/cn_trade_dates.json`（`scripts/build_cn_trade_calendar.py` 可年度更新）；`GET /api/market/status` 返回 `is_trade_day` 与 `calendar` 元数据。',
     caveats: [
-      '内置日历仅覆盖 2018–2026；2027 起需在交易所公布新一年休市安排后更新日历文件，否则超出范围按工作日近似（会标注 `covered=false`）。',
+      '内置日历仅覆盖 2018–2026（Settings 在覆盖截止前 31 天内显示黄色更新提醒）；2027 起需在交易所公布新一年休市安排后运行 `scripts/build_cn_trade_calendar.py --end 2027-12-31` 更新日历文件，否则超出范围按工作日近似（会标注 `covered=false`）；2026-12-21 探测 AkShare/Sina 尚未发布 2027 数据。',
       '预警自动轮询与休市展示已按该日历判断 A 股交易日：节假日不会误判为交易时段；港股/海外节假日不在本日历范围。',
       '状态只用于解释数据时效与是否允许自动评估，不用于判断是否应该交易。',
     ],
