@@ -31,6 +31,7 @@ SOURCE_LABELS = {
     "eastmoney_flow": "东方财富（资金流）",
     "eastmoney_report": "东方财富（研报）",
     "eastmoney_f10": "东方财富（F10）",
+    "eastmoney_fund": "东方财富（基金）",
     "sina": "新浪财经",
     "demo": "演示数据",
 }

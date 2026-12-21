@@ -1706,6 +1706,14 @@ a:focus-visible {
   margin-top: 16px;
 }
 
+.fund-detail-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .fund-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.85fr);

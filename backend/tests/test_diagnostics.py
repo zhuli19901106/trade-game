@@ -68,8 +68,8 @@ def test_diagnostics_bundle_export_and_privacy(client):
     assert bundle["read_only"] is True
     assert "不包含自选备注" in bundle["privacy_note"]
     provider_names = {item["name"] for item in bundle["system"]["providers"]}
-    assert {"baostock", "akshare", "tencent", "eastmoney", "eastmoney_list", "eastmoney_flow", "eastmoney_report", "eastmoney_f10", "sina", "demo"} <= provider_names
-    assert len(bundle["system"]["providers"]) == 10
+    assert {"baostock", "akshare", "tencent", "eastmoney", "eastmoney_list", "eastmoney_flow", "eastmoney_report", "eastmoney_f10", "eastmoney_fund", "sina", "demo"} <= provider_names
+    assert len(bundle["system"]["providers"]) == 11
     tencent = next(item for item in bundle["system"]["providers"] if item["name"] == "tencent")
     assert tencent["state"] == "error" and "模拟网络失败" in tencent["last_error"]
 
@@ -92,7 +92,7 @@ def test_diagnostics_bundle_export_and_privacy(client):
     assert exported.status_code == 200
     payload = exported.json()
     assert payload["ok"] is True and payload["filename"].endswith(".json")
-    assert payload["summary"]["providers"] == 10
+    assert payload["summary"]["providers"] == 11
     assert payload["summary"]["events"] >= 2
     assert "privacy_note" in payload and "不包含自选备注" in payload["privacy_note"]
     content = json.loads(payload["content"])

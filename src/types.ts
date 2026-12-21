@@ -742,8 +742,11 @@ export interface MarketOverview {
 }
 
 export interface FundMetrics {
-  return_1y: number;
-  return_3y_annualized: number;
+  return_1m: number | null;
+  return_3m: number | null;
+  return_6m: number | null;
+  return_1y: number | null;
+  return_3y_annualized: number | null;
   annualized_vol: number;
   max_drawdown: number;
   sharpe: number | null;
@@ -753,6 +756,7 @@ export interface FundMetrics {
 export interface FundNavPoint {
   date: string;
   nav: number;
+  unit_nav?: number | null;
 }
 
 export interface FundItem {
@@ -762,13 +766,26 @@ export interface FundItem {
   category: string;
   company: string;
   fee_rate: number;
+  custody_fee: number | null;
+  sales_service_fee: number | null;
+  fee_source: string;
   benchmark: string;
   risk: string;
   description: string;
-  rating: number;
-  aum: number;
+  rating: number | null;
+  rating_note: string;
+  aum: number | null;
+  aum_date: string | null;
+  managers: string[];
   source: string;
+  source_label: string;
   is_demo: boolean;
+  stale: boolean;
+  data_note: string | null;
+  nav_date: string | null;
+  latest_nav: number | null;
+  latest_cumulative_nav: number | null;
+  nav_basis: string;
   metrics: FundMetrics;
   nav_series: FundNavPoint[];
 }
@@ -778,6 +795,7 @@ export interface FundsOverview {
   categories: string[];
   summary: {
     count: number;
+    sample_count: number;
     avg_return_1y: number;
     avg_fee_rate: number;
     avg_rating: number;
@@ -785,6 +803,11 @@ export interface FundsOverview {
   source: string;
   source_label: string;
   is_demo: boolean;
+  mixed: boolean;
+  real_count: number;
+  demo_count: number;
+  stale_count: number;
+  data_as_of: string | null;
   updated_at: string;
   disclaimer: string;
 }

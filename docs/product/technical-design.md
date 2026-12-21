@@ -672,6 +672,23 @@ MarketStatus:
 - **端点修正**：`EastmoneyRealtimeProvider.get_fund_flow` 主 URL 改为 `push2his.eastmoney.com`；若异常或无 klines 再试 `push2.eastmoney.com`；两失败才抛错由服务层回退 stale/演示。解析与窗口逻辑不变。实测真实 API（临时数据目录、`force_demo=False`）：`sh.600519` `days=30` → 200、`source=eastmoney_flow`、`is_demo=false`、30 行（2026-11-10~2026-12-21）、1/3/5/10 日窗口 -3.31/-6.37/-10.67/-17.56 亿；`sz.300750` 30 行、今日 +1.47 亿；`sh.510300` 仍 400 不支持。大盘资金流排行（S1-010）继续 stale→演示；S2-004 标 ✅，S1-010/S1-018 保持部分完成。
 - **验证**：全量 pytest（含 `test_fund_flow_probe.py` 2 项）最终 93 passed；`npm run test:ui` 6/6；`npm run build:ui` 通过；Electron 详情页资金流向 tab 实测真实数据与窗口正常、`smoke:electron` 19/19。
 
+### 3.59 场外基金真实净值（S5-001，D-063）
+- **数据层 `backend/tradegame_backend/fund_data.py`**：`EastmoneyFundProvider`（name=`eastmoney_fund`）：
+  - `https://fund.eastmoney.com/pingzhongdata/{code}.js` 为主源：解析 `fS_name`、`Data_netWorthTrend`（`x` 毫秒转北京时间日期、`y` 单位净值）、`Data_ACWorthTrend`（日期/累计净值）、`Data_fluctuationScale`（`categories/series` 最新规模，亿元）、`Data_currentFundManager`（现任经理姓名去重）；单位/累计净值缺失时互相兜底，非法日期/非正净值跳过。
+  - `https://api.fund.eastmoney.com/f10/lsjz?fundCode=&pageIndex=1&pageSize=20` 仅用于最新披露补全（需要 `Referer: https://fundf10.eastmoney.com/jjjz_{code}.html`；上游 pageSize 上限 20）；失败/异常静默返回 `[]`，不阻断主历史。
+  - `https://fundf10.eastmoney.com/jjfl_{code}.html` 解析管理费率/托管费率/销售服务费率（HTML 去标签后正则 `label + 数字%`，转小数，`---`/缺失→null）；>=500 或异常重试 1 次，最终失败返回空（服务层回退 `catalog.py` 的 `fee_rate` 并标 `fee_source="catalog"`）。
+  - `merge_nav_series(parsed, latest_rows)` 把 lsjz 新日期并入单位/累计净值映射，保留 pingzhongdata 已有值；lsjz `LJJZ="--"` 不覆盖已有累计净值。
+- **服务层 `FundService(settings, registry, provider)`**：
+  - 缓存：每只基金独立内存缓存 `code -> (timestamp, dataset)`（交易 30 分钟 / 休市 2 小时，基于 `get_market_status().is_trading`）；每只独立 4 线程并发获取，单只失败不影响其他。
+  - 回退链：新鲜缓存 → 网络成功（`registry.mark_ok`）→ 网络失败（`registry.mark_error(..., cooldown=120s)`）时 stale 缓存（`stale=true`、`data_note` 提示可能滞后）→ 无缓存则演示数据（`is_demo=true`、`source="demo"`、`data_note` 写明真实源失败原因）；强制演示模式（`force_demo=True`）或 registry 冷却且无缓存也走演示；不写 parquet。
+  - 指标：真实模式用累计净值（`nav_basis="cumulative_nav"`，取近 3 年 `end-3*365-7d` 切片，至少 60 个交易日）；`_compute_metrics(slice_3y, 0.02)` 给出 `annualized_return`（→`return_3y_annualized`）、`annualized_vol`、`max_drawdown`、`sharpe`、`calmar`；`_period_return(series, days)` 用 `end - days` 自然日窗口内首尾点近似 1 月(30)/3 月(91)/6 月(183)/1 年(365) 收益；不足/异常返回 null。`_monthly_series` 取近 3 年月末累计净值（约 37 点，附加同日 `unit_nav`）。
+  - 教学星级：仅真实行、样本内按近 3 年夏普排名分位（≤20% 5 星、≤40% 4、≤60% 3、≤80% 2、其余 1），样本 <3 只或夏普缺失为 null；每行 `rating_note` 明示演示方法/非晨星官方/样本数。演示行保留 3–5 确定性星级并标“演示星级”。
+  - 汇总：`real_count/demo_count/stale_count`；`sample = 真实行（若有）否则全部`，`summary.{avg_return_1y,avg_fee_rate,avg_rating}` 只统计 sample 有效值，`sample_count=len(sample)`；`data_as_of=max(nav_date)`；顶层 `source` 为 `eastmoney_fund`（全真实）/ `mixed`（部分演示）/ `demo`（全演示），`is_demo = demo_count>0`，`mixed = real_count>0 and demo_count>0`；`disclaimer` 按全真实/混合/全演示三套文案，全真实附 stale 数量说明。
+- **API `/api/funds/overview` 新字段**：顶层 `source_label,mixed,real_count,demo_count,stale_count,data_as_of`，`summary.sample_count`；基金项 `custody_fee,sales_service_fee,fee_source,rating_note,aum_date,managers,stale,data_note,nav_date,latest_nav,latest_cumulative_nav,nav_basis`，`rating/阶段收益` 可 null；`nav_series[]` 保留 `{date,nav,unit_nav?}`（真实行 `nav` 为累计净值）。`ProviderRegistry` 新增 `eastmoney_fund`（`LABELS`/`NOTES`/初始化列表/`SOURCE_LABELS`），provider 总数 11；`diagnostics` 与 smoke 断言同步。
+- **前端 `FundsPage.tsx`/`types.ts`**：按 `mixed/is_demo/stale_count` 切换 banner 文案与颜色（真实为蓝色说明，混合/演示/缓存为黄色提示）；统计卡 `sample_count` 文案区分演示/真实；表格逐行「演示」「缓存」徽标、null 显示 `—`、可键盘 Enter/Space 选中；详情显示月线累计净值 ECharts、8 指标卡（近1/3/6月、近1年、近3年年化、最大回撤、年化波动、夏普）、单位/累计净值、管理/托管/销售服务费、规模及日期、经理、教学星级与口径说明；`GlossaryLink id="fund-nav"`；路线图显示 S5-001 已完成、S5-002/S5-003 下一步；`SourceBadge` 使用 `source_label` 而非固定“演示数据”。
+- **测试/实测**：`backend/tests/test_funds_real.py` 3 项（解析与合并/费率 HTML、真实模式指标+星级+缓存+stale、部分失败 mixed + registry 健康 + force_demo 不触网）；`test_diagnostics.py` 与 `smoke-electron.cjs` 更新为 11 provider；`tests/frontend/core.test.mjs` 与 smoke 更新为 70 词条（`test:ui` 6/6、smoke 19/19、`funds` 等待真实接口 4.5s）。2026-12-21 真实模式 10/10 真实、约 1.88s、`as_of=2026-12-21`；Electron `#/funds` 实测真实净值、无演示徽标/无 4xx；全量 pytest 96 passed。
+- **局限**：数据源为公开非官方接口、可能限流/改版；累计净值未按红利再投资复利；阶段收益按自然日窗口近似；各基金净值日期不同步；费率回退目录值可能非最新；星级为小样本自造教学口径，非晨星官方评级、不构成投资建议。
+
 ## 4. 前端设计
 
 ### 4.1 页面与路由

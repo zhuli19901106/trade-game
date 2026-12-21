@@ -335,7 +335,7 @@ _FUNDS_RAW: list[dict[str, Any]] = [
     {
         "symbol": "fund.110022",
         "code": "110022",
-        "name": "易方达消费行业股票",
+        "name": "易方达消费行业股票A",
         "category": "主动权益",
         "company": "易方达基金",
         "fee_rate": 0.015,
@@ -348,7 +348,7 @@ _FUNDS_RAW: list[dict[str, Any]] = [
     {
         "symbol": "fund.005827",
         "code": "005827",
-        "name": "易方达蓝筹精选混合",
+        "name": "易方达蓝筹精选混合A",
         "category": "主动权益",
         "company": "易方达基金",
         "fee_rate": 0.015,
@@ -361,7 +361,7 @@ _FUNDS_RAW: list[dict[str, Any]] = [
     {
         "symbol": "fund.003096",
         "code": "003096",
-        "name": "中欧医疗健康混合A",
+        "name": "中欧医疗健康混合C",
         "category": "主动权益",
         "company": "中欧基金",
         "fee_rate": 0.015,
@@ -387,7 +387,7 @@ _FUNDS_RAW: list[dict[str, Any]] = [
     {
         "symbol": "fund.161725",
         "code": "161725",
-        "name": "招商中证白酒指数A",
+        "name": "招商中证白酒指数(LOF)A",
         "category": "指数基金",
         "company": "招商基金",
         "fee_rate": 0.010,
@@ -452,7 +452,7 @@ _FUNDS_RAW: list[dict[str, Any]] = [
     {
         "symbol": "fund.270042",
         "code": "270042",
-        "name": "广发纳斯达克100ETF联接A",
+        "name": "广发纳指100ETF联接人民币(QDII)A",
         "category": "QDII",
         "company": "广发基金",
         "fee_rate": 0.008,

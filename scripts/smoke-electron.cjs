@@ -81,7 +81,7 @@ const ROUTES = [
   {
     hash: '#/funds',
     expect: 'funds comparison page',
-    wait: 1800,
+    wait: 4500,
     check: `(() => {
       const active = document.querySelector('.sidebar-nav .nav-item.active')?.textContent.replace(/\\s+/g, ' ').trim() || '';
       return { ok: active.includes('基金') && document.body.innerText.includes('基金对比表'), active };
@@ -143,14 +143,14 @@ const ROUTES = [
   },
   {
     hash: '#/learn',
-    expect: 'learning center: 22 chapters, 2 classic book tracks, 69 glossary entries',
+    expect: 'learning center: 22 chapters, 2 classic book tracks, 70 glossary entries',
     wait: 2200,
     check: `(() => {
       const stats = [...document.querySelectorAll('.learn-stat')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim());
       const tracks = document.querySelectorAll('.learn-book-track').length;
       const cards = document.querySelectorAll('.learn-chapter-card').length;
       return {
-        ok: tracks === 2 && cards === 22 && stats.some((s) => s.includes('22')) && stats.some((s) => s.includes('69')),
+        ok: tracks === 2 && cards === 22 && stats.some((s) => s.includes('22')) && stats.some((s) => s.includes('70')),
         tracks, cards, stats,
       };
     })()`,
@@ -179,12 +179,12 @@ const ROUTES = [
   },
   {
     hash: '#/learn/glossary',
-    expect: 'glossary: 69 entries and 8 category chips incl 经典金融理论',
+    expect: 'glossary: 70 entries and 8 category chips incl 经典金融理论',
     wait: 1800,
     check: `(() => {
       const cards = document.querySelectorAll('.glossary-card').length;
       const chips = [...document.querySelectorAll('.glossary-toolbar .chip-row .chip')].map((x) => x.textContent.trim());
-      return { ok: cards === 69 && chips.includes('经典金融理论') && chips.length === 9, cards, chips };
+      return { ok: cards === 70 && chips.includes('经典金融理论') && chips.length === 9, cards, chips };
     })()`,
   },
   {
@@ -201,12 +201,12 @@ const ROUTES = [
   },
   {
     hash: '#/settings',
-    expect: 'settings: backup panel, diagnostics panel, performance panel, a11y panel, 10 provider rows',
+    expect: 'settings: backup panel, diagnostics panel, performance panel, a11y panel, 11 provider rows',
     wait: 2200,
     check: `(() => {
       const rows = document.querySelectorAll('.provider-row').length;
       return {
-        ok: !!document.querySelector('.backup-panel') && !!document.querySelector('.diagnostics-panel') && !!document.querySelector('.performance-panel') && !!document.querySelector('.a11y-panel') && rows === 10,
+        ok: !!document.querySelector('.backup-panel') && !!document.querySelector('.diagnostics-panel') && !!document.querySelector('.performance-panel') && !!document.querySelector('.a11y-panel') && rows === 11,
         rows,
         diagnostics: !!document.querySelector('.diagnostics-panel'),
         performance: !!document.querySelector('.performance-panel'),
