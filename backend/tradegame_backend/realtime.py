@@ -21,6 +21,7 @@ from .catalog import (
     list_indexes,
 )
 from .providers import NoDataError, ProviderError, iso_now
+from .trading_calendar import describe_calendar, is_trade_day, previous_trade_day
 
 SH_TZ = ZoneInfo("Asia/Shanghai")
 SOURCE_LABELS = {
@@ -30,6 +31,7 @@ SOURCE_LABELS = {
     "eastmoney_flow": "东方财富（资金流）",
     "eastmoney_report": "东方财富（研报）",
     "eastmoney_f10": "东方财富（F10）",
+    "eastmoney_fund": "东方财富（基金）",
     "sina": "新浪财经",
     "demo": "演示数据",
 }
@@ -57,8 +59,34 @@ BOARD_FS = {
     "region": ("m:90+t:1+f:!50", "地区板块"),
 }
 EQUITY_FIELDS = "f2,f3,f5,f6,f8,f9,f10,f11,f12,f13,f14,f22,f62,f184"
-BOARD_FIELDS = "f2,f3,f12,f14,f62,f128,f136,f140,f141"
 MEMBER_FIELDS = "f2,f3,f5,f6,f8,f9,f10,f11,f12,f13,f14,f22,f62,f184"
+# Money-flow ranking windows. Field ids follow Eastmoney's data-center
+# ranking (今日 f62/f184, 3日 f267/f268 + 3日涨跌幅 f127, 5日 f164/f165 +
+# 5日涨跌幅 f109); see AkShare stock_fund_flow_individual_rank_em.
+MONEYFLOW_PERIODS: dict[str, dict[str, str]] = {
+    "today": {
+        "fid": "f62",
+        "fields": "f2,f3,f12,f13,f14,f62,f184",
+        "pct_field": "f3",
+        "flow_field": "f62",
+        "ratio_field": "f184",
+    },
+    "3d": {
+        "fid": "f267",
+        "fields": "f2,f12,f13,f14,f127,f267,f268",
+        "pct_field": "f127",
+        "flow_field": "f267",
+        "ratio_field": "f268",
+    },
+    "5d": {
+        "fid": "f164",
+        "fields": "f2,f12,f13,f14,f109,f164,f165",
+        "pct_field": "f109",
+        "flow_field": "f164",
+        "ratio_field": "f165",
+    },
+}
+BOARD_FIELDS = "f2,f3,f12,f14,f62,f128,f136,f140,f141"
 
 
 # ---------------------------------------------------------------------------
@@ -70,26 +98,28 @@ def now_shanghai() -> datetime:
     return datetime.now(SH_TZ)
 
 
-def _previous_weekday(day):
-    while day.weekday() >= 5:
-        day -= timedelta(days=1)
-    return day
-
-
 def latest_trade_date(now: datetime | None = None) -> str:
+    """Most recent completed/current trading date.
+
+    Uses the bundled A-share calendar (weekends + statutory holidays): before
+    the 09:15 auction on a trading day the previous trading day is returned;
+    on holidays/weekends the previous trading day is returned.
+    """
     now = now or now_shanghai()
     day = now.date()
     minutes = now.hour * 60 + now.minute
-    if now.weekday() < 5 and minutes < 9 * 60 + 15:
+    if is_trade_day(day) and minutes >= 9 * 60 + 15:
+        return day.isoformat()
+    if is_trade_day(day):
         day -= timedelta(days=1)
-    return _previous_weekday(day).isoformat()
+    return previous_trade_day(day).isoformat()
 
 
 def get_market_status(now: datetime | None = None) -> dict[str, Any]:
     now = now or now_shanghai()
-    weekday = now.weekday() < 5
+    trade_day = is_trade_day(now.date())
     minutes = now.hour * 60 + now.minute
-    if not weekday:
+    if not trade_day:
         phase, label, is_trading = "closed", "休市", False
     elif minutes < 9 * 60 + 15:
         phase, label, is_trading = "pre_open", "未开盘", False
@@ -107,8 +137,10 @@ def get_market_status(now: datetime | None = None) -> dict[str, Any]:
         "phase": phase,
         "label": label,
         "is_trading": is_trading,
+        "is_trade_day": trade_day,
         "trade_date": latest_trade_date(now),
         "server_time": now.isoformat(timespec="seconds"),
+        "calendar": describe_calendar(now.date()),
     }
 
 
@@ -340,7 +372,7 @@ class TencentProvider:
                     asks.append({"price": ask_price, "volume": ask_volume or 0.0})
 
             amount_wan = num(37)
-            result[symbol] = {
+            item: dict[str, Any] = {
                 "symbol": symbol,
                 "name": parts[1] or symbol,
                 "price": price,
@@ -366,6 +398,23 @@ class TencentProvider:
                 "currency": "CNY",
                 "timestamp": timestamp,
             }
+            # ETF-only quote fields: [61] is instrument kind, [77] provider
+            # premium/discount (%), [78] IOPV estimate, [81] latest unit NAV.
+            # Only attach these for ETF payloads so stock schemas stay unchanged.
+            if len(parts) > 81 and parts[61].strip() == "ETF":
+                iopv = num(78)
+                premium_pct = num(77)
+                if iopv is not None and iopv > 0:
+                    item["iopv"] = iopv
+                    item["premium_rate"] = round(price / iopv - 1.0, 6)
+                elif premium_pct is not None:
+                    item["iopv"] = None
+                    item["premium_rate"] = round(premium_pct / 100.0, 6)
+                else:
+                    item["iopv"] = None
+                    item["premium_rate"] = None
+                item["latest_nav"] = num(81)
+            result[symbol] = item
         if not result:
             raise ProviderError("腾讯行情未返回有效报价")
         return result
@@ -816,6 +865,40 @@ class EastmoneyRealtimeProvider:
         diff = self._clist(A_SHARE_FS, EQUITY_FIELDS, fid=fid, po=po, pz=limit)
         return [self._equity_item(item) for item in diff[:limit]]
 
+    def get_moneyflow_top(self, period: str, po: int, limit: int) -> list[dict[str, Any]]:
+        """Stock money-flow ranking for today / 3d / 5d windows.
+
+        Multi-day rows have no intraday fields (volume/amount/turnover/pe/
+        speed/change_5m are None); pct_chg is the window's cumulative change
+        (f3 today, f127 3-day, f109 5-day), not today's change.
+        """
+        spec = MONEYFLOW_PERIODS.get(period)
+        if spec is None:
+            raise ProviderError(f"不支持的东方财富资金流周期：{period}")
+        diff = self._clist(A_SHARE_FS, spec["fields"], fid=spec["fid"], po=po, pz=limit)
+        items: list[dict[str, Any]] = []
+        for item in diff[:limit]:
+            code = str(item.get("f12") or "")
+            items.append(
+                {
+                    "symbol": em_symbol(code, item.get("f13")),
+                    "code": code,
+                    "name": item.get("f14") or code,
+                    "price": _to_float(item.get("f2")),
+                    "pct_chg": _to_float(item.get(spec["pct_field"])),
+                    "volume": None,
+                    "amount": None,
+                    "turnover": None,
+                    "pe": None,
+                    "volume_ratio": None,
+                    "change_5m": None,
+                    "speed": None,
+                    "main_inflow": _to_float(item.get(spec["flow_field"])),
+                    "main_inflow_ratio": _to_float(item.get(spec["ratio_field"])),
+                }
+            )
+        return items
+
     def get_boards(self, kind: str, limit: int) -> list[dict[str, Any]]:
         fs, _label = BOARD_FS[kind]
         diff = self._clist(fs, BOARD_FIELDS, fid="f3", po=1, pz=limit)
@@ -1064,20 +1147,45 @@ class EastmoneyRealtimeProvider:
         raise ProviderError("个股资金流目前仅支持沪深 A 股")
 
     def get_fund_flow(self, symbol: str, days: int = 30) -> list[dict[str, Any]]:
-        """Daily stock fund-flow rows (Eastmoney push2 fflow/daykline).
+        """Daily stock fund-flow rows (Eastmoney fflow/daykline).
 
         Kline columns: date, main_net, small_net, medium_net, large_net,
         super_large_net, main_ratio, small_ratio, medium_ratio, large_ratio,
         super_large_ratio, close, pct_chg (amounts in CNY; ratios in %).
+
+        Primary host is push2his.eastmoney.com: as observed on 2026-12-21 the
+        push2 host only returns the latest single row even with lmt=60, while
+        push2his returns the full requested history (lmt=5/30/60 verified).
+        push2 is kept only as a last-resort fallback (single latest row) so a
+        temporary push2his block can still provide today's real snapshot.
         """
         secid = self._flow_secid(symbol)
         limit = max(5, min(int(days), 60))
-        url = (
-            "https://push2.eastmoney.com/api/qt/stock/fflow/daykline/get?"
+        params = (
             f"lmt={limit}&klt=101&secid={secid}&fields1=f1,f2,f3,f7"
             "&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63,f64,f65"
         )
-        payload = self._get_json(url)
+        urls = [
+            "https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get?" + params,
+            "https://push2.eastmoney.com/api/qt/stock/fflow/daykline/get?" + params,
+        ]
+        payload: dict[str, Any] | None = None
+        last_error: Exception | None = None
+        for url in urls:
+            try:
+                candidate = self._get_json(url)
+            except Exception as exc:  # noqa: BLE001 - try next host
+                last_error = exc
+                continue
+            data = candidate.get("data") or {}
+            raw_candidate = data.get("klines") or []
+            if raw_candidate:
+                payload = candidate
+                break
+        if payload is None:
+            if last_error is not None:
+                raise last_error
+            raise ProviderError("东方财富个股资金流未返回数据")
         data = payload.get("data") or {}
         raw = data.get("klines") or []
         rows: list[dict[str, Any]] = []
@@ -1299,9 +1407,14 @@ def _sina_symbol(raw: str) -> str:
 
 class SinaAltProvider:
     name = "sina"
+    SINA_SECTOR_URL = "https://vip.stock.finance.sina.com.cn/q/view/newSinaHy.php"
+    SINA_CLASS_URL = "https://money.finance.sina.com.cn/q/view/newFLJK.php"
+    CACHE_TTL_SECONDS = 30.0
 
     def __init__(self) -> None:
         self._local = threading.local()
+        self._lock = threading.Lock()
+        self._raw_cache: dict[str, tuple[float, dict[str, list[str]]]] = {}
 
     def _session(self) -> requests.Session:
         session = getattr(self._local, "session", None)
@@ -1311,16 +1424,24 @@ class SinaAltProvider:
             self._local.session = session
         return session
 
-    def _industry_raw(self) -> dict[str, list[str]]:
-        response = self._session().get(
-            "https://vip.stock.finance.sina.com.cn/q/view/newSinaHy.php", timeout=8
-        )
+    def _fetch_raw(
+        self,
+        cache_key: str,
+        url: str,
+        params: dict[str, str] | None = None,
+    ) -> dict[str, list[str]]:
+        now = time.time()
+        with self._lock:
+            cached = self._raw_cache.get(cache_key)
+            if cached is not None and now - cached[0] <= self.CACHE_TTL_SECONDS:
+                return cached[1]
+        response = self._session().get(url, params=params, timeout=8)
         response.raise_for_status()
         text = response.text or ""
         start = text.find("{")
         end = text.rfind("}")
         if start < 0 or end <= start:
-            raise ProviderError("新浪行业数据格式异常")
+            raise ProviderError("新浪板块数据格式异常")
         raw = json.loads(text[start : end + 1])
         parsed: dict[str, list[str]] = {}
         for key, value in raw.items():
@@ -1328,18 +1449,34 @@ class SinaAltProvider:
             if len(parts) >= 13:
                 parsed[str(key)] = parts
         if not parsed:
-            raise ProviderError("新浪行业数据为空")
+            raise ProviderError("新浪板块数据为空")
+        with self._lock:
+            self._raw_cache[cache_key] = (now, parsed)
         return parsed
 
-    def get_industry_boards(self, limit: int = 20) -> list[dict[str, Any]]:
+    def _industry_raw(self) -> dict[str, list[str]]:
+        """Sina legacy industries used by ``new_xxx`` board codes."""
+        return self._fetch_raw("industry", self.SINA_SECTOR_URL)
+
+    def _class_raw(self, kind: str) -> dict[str, list[str]]:
+        """Sina concept/region/industry classification boards (``gn_``/``diyu_``/``hangye_``)."""
+        param = {"concept": "class", "region": "area", "industry2": "industry"}.get(kind)
+        if param is None:
+            raise ProviderError(f"不支持的新浪板块类别：{kind}")
+        return self._fetch_raw(f"class:{kind}", self.SINA_CLASS_URL, {"param": param})
+
+    @staticmethod
+    def _boards_from_raw(raw: dict[str, list[str]], limit: int = 20) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
-        for parts in self._industry_raw().values():
+        for parts in raw.values():
+            if len(parts) < 13:
+                continue
             pct = _to_float(parts[5])
             if pct is None:
                 continue
             raw_lead = parts[8].strip()
             lead = None
-            if raw_lead and len(parts) > 12:
+            if raw_lead:
                 lead_symbol = _sina_symbol(raw_lead)
                 lead = {
                     "symbol": lead_symbol,
@@ -1359,8 +1496,49 @@ class SinaAltProvider:
         rows.sort(key=lambda item: item.get("pct_chg") or -999, reverse=True)
         return rows[:limit]
 
+    def get_industry_boards(self, limit: int = 20) -> list[dict[str, Any]]:
+        return self._boards_from_raw(self._industry_raw(), limit)
+
+    def get_concept_boards(self, limit: int = 20) -> list[dict[str, Any]]:
+        return self._boards_from_raw(self._class_raw("concept"), limit)
+
+    def get_region_boards(self, limit: int = 20) -> list[dict[str, Any]]:
+        return self._boards_from_raw(self._class_raw("region"), limit)
+
+    def get_alt_boards(self, kind: str, limit: int = 20) -> list[dict[str, Any]]:
+        if kind == "concept":
+            return self.get_concept_boards(limit)
+        if kind == "region":
+            return self.get_region_boards(limit)
+        return self.get_industry_boards(limit)
+
+    def _raw_for_code(self, code: str) -> dict[str, list[str]]:
+        if code.startswith("gn_"):
+            return self._class_raw("concept")
+        if code.startswith("diyu_"):
+            return self._class_raw("region")
+        if code.startswith("hangye_"):
+            return self._class_raw("industry2")
+        return self._industry_raw()
+
+    def _parts_for_code(self, code: str) -> list[str]:
+        raw = self._raw_for_code(code)
+        parts = raw.get(code)
+        if parts is None:
+            lowered = code.lower()
+            for key, value in raw.items():
+                if str(key).lower() == lowered:
+                    parts = value
+                    break
+        if not parts or len(parts) < 13:
+            raise ProviderError(f"新浪板块代码不存在：{code}")
+        return parts
+
     def get_industry_count(self, code: str) -> int | None:
-        """Total number of constituents in a Sina industry node (None if unavailable)."""
+        """Total number of constituents in a Sina sector node (None if unavailable).
+
+        Works for legacy ``new_`` industries and ``gn_``/``diyu_``/``hangye_`` nodes.
+        """
         try:
             response = self._session().get(
                 "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
@@ -1375,13 +1553,11 @@ class SinaAltProvider:
         except Exception:  # noqa: BLE001 - optional metadata, never break the page
             return None
 
-    def get_industry_info(self, code: str) -> dict[str, Any]:
-        parts = self._industry_raw().get(code)
-        if not parts:
-            raise ProviderError(f"新浪行业代码不存在：{code}")
+    def get_sector_info(self, code: str) -> dict[str, Any]:
+        parts = self._parts_for_code(code)
         lead = None
-        raw_lead = parts[8].strip() if len(parts) > 8 else ""
-        if raw_lead and len(parts) > 12:
+        raw_lead = parts[8].strip()
+        if raw_lead:
             lead_symbol = _sina_symbol(raw_lead)
             lead = {
                 "symbol": lead_symbol,
@@ -1390,12 +1566,15 @@ class SinaAltProvider:
                 "pct_chg": _to_float(parts[9]),
             }
         return {
-            "code": code,
+            "code": parts[0].strip(),
             "name": parts[1].strip(),
             "pct_chg": _to_float(parts[5]),
             "main_inflow": None,
             "lead_stock": lead,
         }
+
+    def get_industry_info(self, code: str) -> dict[str, Any]:
+        return self.get_sector_info(code)
 
     def _rank_request(self, sort: str, limit: int, node: str = "hs_a") -> list[dict[str, Any]]:
         url = (
@@ -1730,8 +1909,19 @@ class DemoRealtimeProvider:
         universe = self._equity_universe(trade_date)
         return sorted(universe, key=lambda item: item.get(key) or 0, reverse=True)[:limit]
 
-    def moneyflow(self, limit: int, trade_date: str) -> dict[str, Any]:
+    def moneyflow(self, limit: int, trade_date: str, period: str = "today") -> dict[str, Any]:
         universe = self._equity_universe(trade_date)
+        if period != "today":
+            rows: list[dict[str, Any]] = []
+            for item in universe:
+                rng = np.random.default_rng(_seed_for(item["symbol"], trade_date, f"demo-moneyflow-{period}"))
+                scale = 3.0 if period == "3d" else 5.0
+                row = dict(item)
+                row["pct_chg"] = round(float(rng.normal(0.4 * scale, 2.4 * scale)), 2)
+                row["main_inflow"] = round(float(rng.normal(0, 4e8 * scale)), 2)
+                row["main_inflow_ratio"] = round(float(rng.normal(0, 4.5)), 2)
+                rows.append(row)
+            universe = rows
         inflow = sorted(universe, key=lambda item: item.get("main_inflow") or 0, reverse=True)[:limit]
         outflow = sorted(universe, key=lambda item: item.get("main_inflow") or 0)[:limit]
         return {"inflow": inflow, "outflow": outflow}

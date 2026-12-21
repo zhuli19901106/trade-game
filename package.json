@@ -15,6 +15,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "sync:backend": "uv sync --directory backend",
     "test:backend": "uv run --directory backend pytest -q",
+    "test:ui": "node --test tests/frontend/core.test.mjs",
+    "smoke:electron": "node scripts/smoke-electron.cjs",
+    "perf:baseline": "node scripts/perf-baseline.cjs",
+    "verify": "npm run typecheck && npm run test:ui && npm run build:ui",
     "postinstall": "node scripts/ensure-electron.cjs"
   },
   "dependencies": {

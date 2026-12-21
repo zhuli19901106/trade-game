@@ -227,6 +227,7 @@ class ProviderRegistry:
         "eastmoney_flow": "东方财富（资金流）",
         "eastmoney_report": "东方财富（研报）",
         "eastmoney_f10": "东方财富（F10）",
+        "eastmoney_fund": "东方财富（基金）",
         "sina": "新浪财经",
         "demo": "演示数据（内置模拟）",
     }
@@ -239,6 +240,7 @@ class ProviderRegistry:
         "eastmoney_flow": "个股资金流日线（push2 fflow/daykline，按成交金额分档估算）；可能限流，失败时回退缓存或演示数据。",
         "eastmoney_report": "个股研究报告列表（reportapi.eastmoney.com，含机构/评级/盈利预测）；可能限流，失败时回退缓存或演示数据。",
         "eastmoney_f10": "公司概况与主要财务指标（emweb F10：CompanySurvey / ZYZBAjaxNew）；可能限流，失败时回退缓存或演示数据。",
+        "eastmoney_fund": "公募基金与 ETF 净值/累计净值、档案、费率、前十大持仓与指数日线（fund.eastmoney.com pingzhongdata、api.fund lsjz、fundf10、push2his 指数 K 线）；失败时逐只回退缓存或演示数据。",
         "sina": "7×24 财经快讯（新浪直播）；榜单/行业备用数据源。",
         "demo": "离线回退数据：由程序按标的种子模拟，只用于界面演示与流程验证。",
     }
@@ -247,6 +249,7 @@ class ProviderRegistry:
         self.cooldown_seconds = cooldown_seconds
         self._lock = threading.Lock()
         self._cooldown_until: dict[str, float] = {}
+        self.event_sink = None
         now = iso_now()
         self._status: dict[str, dict[str, Any]] = {}
         for name in (
@@ -258,6 +261,7 @@ class ProviderRegistry:
             "eastmoney_flow",
             "eastmoney_report",
             "eastmoney_f10",
+            "eastmoney_fund",
             "sina",
             "demo",
         ):
@@ -309,6 +313,12 @@ class ProviderRegistry:
             entry["error_count"] += 1
             cooldown = self.cooldown_seconds if cooldown_seconds is None else cooldown_seconds
             self._cooldown_until[name] = time.monotonic() + cooldown
+        sink = self.event_sink
+        if sink is not None:
+            try:
+                sink("warning", "provider", f"{name} 数据源失败: {(error or '未知错误')[:220]}")
+            except Exception:  # noqa: BLE001
+                pass
 
     def snapshot(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -320,6 +330,10 @@ class ProviderRegistry:
                     "tencent",
                     "eastmoney",
                     "eastmoney_list",
+                    "eastmoney_flow",
+                    "eastmoney_report",
+                    "eastmoney_f10",
+                    "eastmoney_fund",
                     "sina",
                     "demo",
                 )

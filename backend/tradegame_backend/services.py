@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+from concurrent.futures import ThreadPoolExecutor
 import platform
 import re
 import threading
@@ -43,6 +44,13 @@ from .daily.journal import JournalService
 from .daily.learning import LearningService
 from .daily.review import DailyReviewService
 from .daily.screener import ScreenerService
+from .diagnostics import EventLog, build_bundle, export_diagnostics
+from .fund_data import EastmoneyFundProvider
+from .etf_data import EastmoneyEtfProvider
+from .etf_service import EtfService
+from .fund_research import FundResearchService
+from .performance import RequestMetrics, build_performance_snapshot
+from .trading_calendar import calendar_meta
 from .research.dataset import ResearchDatasetService
 from .research.events import EventStudyService
 from .research.experiments import ExperimentService
@@ -706,43 +714,171 @@ FUND_CATEGORY_ORDER = ["主动权益", "指数基金", "债券", "商品", "QDII
 
 
 class FundService:
-    """Fund research centre.
+    """Fund research centre (S5-001 real NAV + clearly labelled demo fallback).
 
-    The open-end fund NAV history here is deterministic *demo* data. It exists
-    so the workflow (screening, comparing, reading metrics) is usable offline.
-    Real NAV integration (AkShare / Morningstar research inputs) is the next
-    milestone; until then every response is explicitly marked `is_demo: true`.
+    Real mode fetches public Eastmoney fund data per code (full NAV history from
+    pingzhongdata + fresher latest rows from api.fund + fee disclosure page);
+    each fund independently falls back to fresh cache -> stale cache -> demo so
+    one unavailable fund never hides the rest. Force-demo mode uses deterministic
+    simulated NAVs and marks everything as demo.
     """
 
-    def overview(self) -> dict[str, Any]:
-        today = _today()
-        funds: list[dict[str, Any]] = []
-        for raw in list_funds():
-            funds.append(self._build_fund(raw, today))
+    CACHE_TTL_TRADING = 1800.0
+    CACHE_TTL_CLOSED = 7200.0
 
-        categories = [c for c in FUND_CATEGORY_ORDER if any(f["category"] == c for f in funds)]
-        count = len(funds)
-        avg_return_1y = round(sum(f["metrics"]["return_1y"] for f in funds) / count, 4) if count else 0.0
-        avg_fee = round(sum(f["fee_rate"] for f in funds) / count, 4) if count else 0.0
-        avg_rating = round(sum(f["rating"] for f in funds) / count, 2) if count else 0.0
+    def __init__(self, settings=None, registry=None, provider=None) -> None:
+        self.settings = settings
+        self.registry = registry
+        self.provider = provider or EastmoneyFundProvider()
+        self._cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._cache_lock = threading.Lock()
 
+    def _cache_ttl(self) -> float:
+        try:
+            trading = bool(get_market_status().get("is_trading"))
+        except Exception:  # noqa: BLE001
+            trading = False
+        return self.CACHE_TTL_TRADING if trading else self.CACHE_TTL_CLOSED
+
+    def _dataset_for(self, code: str, allow_network: bool) -> tuple[dict[str, Any], bool]:
+        now = time.time()
+        with self._cache_lock:
+            cached = self._cache.get(code)
+        if cached is not None and now - cached[0] <= self._cache_ttl():
+            return cached[1], False
+        if not allow_network:
+            if cached is not None:
+                return cached[1], True
+            raise ProviderError("基金数据源处于冷却期或强制演示模式")
+        started = time.perf_counter()
+        try:
+            dataset = self.provider.fetch_fund(code)
+            elapsed = (time.perf_counter() - started) * 1000.0
+            if self.registry is not None:
+                self.registry.mark_ok("eastmoney_fund", elapsed)
+            with self._cache_lock:
+                self._cache[code] = (time.time(), dataset)
+            return dataset, False
+        except Exception as exc:
+            elapsed = (time.perf_counter() - started) * 1000.0
+            if self.registry is not None:
+                self.registry.mark_error("eastmoney_fund", str(exc), elapsed, cooldown_seconds=120.0)
+            if cached is not None:
+                return cached[1], True
+            raise
+
+    @staticmethod
+    def _period_return(series: pd.Series, days: int) -> float | None:
+        if len(series) < 2:
+            return None
+        end_date = series.index[-1]
+        subset = series[series.index >= end_date - pd.Timedelta(days=days)]
+        if len(subset) < 2:
+            return None
+        start = float(subset.iloc[0])
+        end = float(subset.iloc[-1])
+        if start <= 0:
+            return None
+        return round(end / start - 1.0, 4)
+
+    @staticmethod
+    def _monthly_series(
+        cumulative: pd.Series, unit: pd.Series, end: pd.Timestamp
+    ) -> list[dict[str, Any]]:
+        if len(cumulative) == 0:
+            return []
+        subset = cumulative[cumulative.index >= end - pd.Timedelta(days=3 * 365 + 7)]
+        buckets: list[tuple[pd.Timestamp, float]] = []
+        seen: dict[tuple[int, int], int] = {}
+        for timestamp, value in subset.items():
+            key = (timestamp.year, timestamp.month)
+            if key in seen:
+                buckets[seen[key]] = (timestamp, float(value))
+            else:
+                seen[key] = len(buckets)
+                buckets.append((timestamp, float(value)))
+        if not buckets or buckets[-1][0] != subset.index[-1]:
+            buckets.append((subset.index[-1], float(subset.iloc[-1])))
+        points: list[dict[str, Any]] = []
+        for timestamp, value in buckets:
+            unit_value = unit.get(timestamp)
+            points.append(
+                {
+                    "date": timestamp.strftime("%Y-%m-%d"),
+                    "nav": round(float(value), 4),
+                    "unit_nav": round(float(unit_value), 4) if unit_value is not None else round(float(value), 4),
+                }
+            )
+        return points
+
+    def _build_fund_real(
+        self, raw: dict[str, Any], dataset: dict[str, Any], stale: bool, today: date
+    ) -> dict[str, Any]:
+        cumulative_map = dataset.get("cumulative_nav") or {}
+        unit_map = dataset.get("unit_nav") or {}
+        cumulative = pd.Series(
+            {pd.Timestamp(day): float(nav) for day, nav in cumulative_map.items() if nav is not None},
+            dtype=float,
+        )
+        cumulative = cumulative[cumulative > 0].sort_index()
+        if len(cumulative) < 60:
+            raise ProviderError("历史净值不足 60 个交易日，暂无法计算指标")
+        unit = pd.Series(
+            {pd.Timestamp(day): float(nav) for day, nav in unit_map.items() if nav is not None},
+            dtype=float,
+        )
+        unit = unit[unit > 0].sort_index()
+        end = cumulative.index[-1]
+        slice_3y = cumulative[cumulative.index >= end - pd.Timedelta(days=3 * 365 + 7)]
+        if len(slice_3y) < 60:
+            raise ProviderError("近 3 年净值数据不足，暂无法计算 3 年指标")
+        metrics = _compute_metrics(slice_3y, 0.02)
+        fees = dataset.get("fees") or {}
+        management_fee = fees.get("management_fee")
+        fee_rate = float(management_fee) if management_fee is not None else float(raw.get("fee_rate") or 0.0)
+        latest_unit = float(unit.iloc[-1]) if len(unit) else float(cumulative.iloc[-1])
+        latest_cumulative = float(cumulative.iloc[-1])
         return {
-            "funds": funds,
-            "categories": categories,
-            "summary": {
-                "count": count,
-                "avg_return_1y": avg_return_1y,
-                "avg_fee_rate": avg_fee,
-                "avg_rating": avg_rating,
+            "symbol": raw["symbol"],
+            "code": raw["code"],
+            "name": dataset.get("name") or raw["name"],
+            "category": raw["category"],
+            "company": raw["company"],
+            "fee_rate": round(fee_rate, 6),
+            "custody_fee": fees.get("custody_fee"),
+            "sales_service_fee": fees.get("sales_service_fee"),
+            "fee_source": "eastmoney_fund" if management_fee is not None else "catalog",
+            "benchmark": raw["benchmark"],
+            "risk": raw["risk"],
+            "description": raw["description"],
+            "rating": None,
+            "aum": dataset.get("aum"),
+            "aum_date": dataset.get("aum_date"),
+            "managers": dataset.get("managers") or [],
+            "source": "eastmoney_fund",
+            "source_label": "东方财富（基金）",
+            "is_demo": False,
+            "stale": bool(stale),
+            "data_note": "基金数据源暂不可用，显示上次成功的缓存数据（可能滞后）" if stale else None,
+            "nav_date": end.strftime("%Y-%m-%d"),
+            "latest_nav": round(latest_unit, 4),
+            "latest_cumulative_nav": round(latest_cumulative, 4),
+            "nav_basis": "cumulative_nav",
+            "metrics": {
+                "return_1m": self._period_return(cumulative, 30),
+                "return_3m": self._period_return(cumulative, 91),
+                "return_6m": self._period_return(cumulative, 183),
+                "return_1y": self._period_return(cumulative, 365),
+                "return_3y_annualized": metrics["annualized_return"],
+                "annualized_vol": metrics["annualized_vol"],
+                "max_drawdown": metrics["max_drawdown"],
+                "sharpe": metrics["sharpe"],
+                "calmar": metrics["calmar"],
             },
-            "source": "demo",
-            "source_label": "演示数据",
-            "is_demo": True,
-            "updated_at": iso_now(),
-            "disclaimer": "当前基金净值与指标为程序模拟的演示数据，不代表任何真实基金的历史表现；真实净值与 ETF 折溢价、跟踪误差接入按规划暂缓（不阻塞日常闭环阶段）。",
+            "nav_series": self._monthly_series(cumulative, unit, end),
         }
 
-    def _build_fund(self, raw: dict[str, Any], today: date) -> dict[str, Any]:
+    def _build_fund_demo(self, raw: dict[str, Any], today: date) -> dict[str, Any]:
         seed = zlib.crc32(raw["symbol"].encode("utf-8")) & 0xFFFFFFFF
         rng = np.random.default_rng(seed)
         n_days = 252 * 3
@@ -759,12 +895,11 @@ class FundService:
         return_1y = float(nav.iloc[-1] / nav.iloc[-253] - 1.0) if n_days > 253 else 0.0
         monthly = nav.resample("ME").last()
         nav_series = [
-            {"date": timestamp.strftime("%Y-%m-%d"), "nav": round(float(value), 4)}
+            {"date": timestamp.strftime("%Y-%m-%d"), "nav": round(float(value), 4), "unit_nav": round(float(value), 4)}
             for timestamp, value in monthly.items()
         ]
         aum = round(30.0 + (seed >> 5) % 1200 * 0.1, 1)
         rating = 3 + seed % 3
-
         return {
             "symbol": raw["symbol"],
             "code": raw["code"],
@@ -772,14 +907,29 @@ class FundService:
             "category": raw["category"],
             "company": raw["company"],
             "fee_rate": raw["fee_rate"],
+            "custody_fee": None,
+            "sales_service_fee": None,
+            "fee_source": "catalog",
             "benchmark": raw["benchmark"],
             "risk": raw["risk"],
             "description": raw["description"],
             "rating": rating,
             "aum": aum,
+            "aum_date": None,
+            "managers": [],
             "source": "demo",
+            "source_label": "演示数据",
             "is_demo": True,
+            "stale": False,
+            "data_note": "演示净值与指标（程序模拟，不代表真实基金）",
+            "nav_date": index[-1].strftime("%Y-%m-%d"),
+            "latest_nav": round(float(nav.iloc[-1]), 4),
+            "latest_cumulative_nav": round(float(nav.iloc[-1]), 4),
+            "nav_basis": "unit_nav",
             "metrics": {
+                "return_1m": self._period_return(nav, 30),
+                "return_3m": self._period_return(nav, 91),
+                "return_6m": self._period_return(nav, 183),
                 "return_1y": round(return_1y, 4),
                 "return_3y_annualized": metrics_block["annualized_return"],
                 "annualized_vol": metrics_block["annualized_vol"],
@@ -789,6 +939,200 @@ class FundService:
             },
             "nav_series": nav_series,
         }
+
+    def _finalize_overview(self, funds: list[dict[str, Any]]) -> dict[str, Any]:
+        real_rankable = [
+            fund
+            for fund in funds
+            if not fund.get("is_demo") and (fund.get("metrics") or {}).get("sharpe") is not None
+        ]
+        if len(real_rankable) >= 3:
+            ranked = sorted(
+                real_rankable,
+                key=lambda item: float(item["metrics"]["sharpe"]),
+                reverse=True,
+            )
+            total = len(ranked)
+            for index, fund in enumerate(ranked, start=1):
+                pos = index / total
+                fund["rating"] = 5 if pos <= 0.2 else 4 if pos <= 0.4 else 3 if pos <= 0.6 else 2 if pos <= 0.8 else 1
+                fund["rating_note"] = (
+                    "教学星级（演示方法，非晨星官方评级）：按本页真实基金近 3 年夏普比率分位排名，"
+                    f"样本仅 {total} 只，不具同类排名意义"
+                )
+        for fund in funds:
+            if fund.get("is_demo"):
+                fund["rating_note"] = "演示星级（模拟数据，不代表真实评级）"
+            elif fund.get("rating") is None:
+                fund["rating_note"] = "真实基金样本不足 3 只或夏普缺失，未计算教学星级"
+
+        categories = [c for c in FUND_CATEGORY_ORDER if any(f["category"] == c for f in funds)]
+        count = len(funds)
+        real_count = sum(1 for fund in funds if not fund.get("is_demo"))
+        demo_count = count - real_count
+        stale_count = sum(1 for fund in funds if not fund.get("is_demo") and fund.get("stale"))
+        # Summary aggregates never blend simulated rows into real averages: when
+        # at least one real fund exists, only real funds feed the summary; all-demo
+        # mode aggregates the demo sample and says so in the UI.
+        sample = [fund for fund in funds if not fund.get("is_demo")] if real_count > 0 else funds
+        return_values = [
+            float(fund["metrics"]["return_1y"])
+            for fund in sample
+            if (fund.get("metrics") or {}).get("return_1y") is not None
+        ]
+        fee_values = [float(fund["fee_rate"]) for fund in sample if fund.get("fee_rate") is not None]
+        rating_values = [int(fund["rating"]) for fund in sample if fund.get("rating") is not None]
+        avg_return_1y = round(sum(return_values) / len(return_values), 4) if return_values else 0.0
+        avg_fee = round(sum(fee_values) / len(fee_values), 4) if fee_values else 0.0
+        avg_rating = round(sum(rating_values) / len(rating_values), 2) if rating_values else 0.0
+        nav_dates = [str(fund["nav_date"]) for fund in funds if fund.get("nav_date")]
+        data_as_of = max(nav_dates) if nav_dates else None
+
+        if real_count == 0:
+            source = "demo"
+            source_label = "演示数据"
+            is_demo = True
+            mixed = False
+            disclaimer = (
+                "当前为演示模式：基金净值、指标、规模与评级均为程序模拟的演示数据，不代表任何真实基金的历史表现或评级；"
+                "真实数据源可用时会自动改用东方财富公开基金净值（失败时仍可能逐只回退并明确标注）。"
+            )
+        elif demo_count == 0:
+            source = "eastmoney_fund"
+            source_label = "东方财富（基金）"
+            is_demo = False
+            mixed = False
+            stale_note = f"；其中 {stale_count} 只基金显示上次成功缓存（数据源暂不可用）" if stale_count else ""
+            disclaimer = (
+                "净值/累计净值来自东方财富公开基金接口（历史净值 + 最新披露）；管理费/托管费/销售服务费来自基金档案页"
+                "（以基金合同与最新公告为准）；规模与基金经理来自东财基金页面。阶段收益、回撤、波动、夏普按日频累计净值"
+                "计算（近 3 年区间，252 交易日年化）；累计净值口径近似包含现金分红但未按红利再投资复利；"
+                "教学星级为本页样本内近 3 年夏普分位排名（方法演示，非晨星官方评级），不构成投资建议"
+                + stale_note
+                + "。"
+            )
+        else:
+            source = "mixed"
+            source_label = "真实数据 + 演示数据（部分回退）"
+            is_demo = True
+            mixed = True
+            disclaimer = (
+                f"共 {count} 只基金中 {real_count} 只为东方财富公开真实净值，{demo_count} 只获取失败或处于冷却期已回退为"
+                "明确标注的演示数据（见各行徽标与说明）；演示行不得用于判断真实基金，真实行口径同真实数据说明。"
+            )
+
+        return {
+            "funds": funds,
+            "categories": categories,
+            "summary": {
+                "count": count,
+                "sample_count": len(sample),
+                "avg_return_1y": avg_return_1y,
+                "avg_fee_rate": avg_fee,
+                "avg_rating": avg_rating,
+            },
+            "source": source,
+            "source_label": source_label,
+            "is_demo": is_demo,
+            "mixed": mixed,
+            "real_count": real_count,
+            "demo_count": demo_count,
+            "stale_count": stale_count,
+            "data_as_of": data_as_of,
+            "updated_at": iso_now(),
+            "disclaimer": disclaimer,
+        }
+
+    def overview(self) -> dict[str, Any]:
+        today = _today()
+        raw_funds = list_funds()
+        force_demo = bool(self.settings is not None and self.settings.force_demo)
+        if force_demo:
+            funds = [self._build_fund_demo(raw, today) for raw in raw_funds]
+            return self._finalize_overview(funds)
+        allow_network = self.registry is None or self.registry.available("eastmoney_fund")
+
+        def load(raw: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None, bool, str | None]:
+            try:
+                dataset, stale = self._dataset_for(raw["code"], allow_network)
+                return raw, dataset, stale, None
+            except Exception as exc:  # noqa: BLE001 - per-fund isolated fallback
+                return raw, None, False, str(exc)
+
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            results = list(executor.map(load, raw_funds))
+
+        funds: list[dict[str, Any]] = []
+        for raw, dataset, stale, error in results:
+            if dataset is not None:
+                try:
+                    funds.append(self._build_fund_real(raw, dataset, stale, today))
+                    continue
+                except Exception as exc:  # noqa: BLE001
+                    error = str(exc)
+            demo = self._build_fund_demo(raw, today)
+            demo["data_note"] = f"真实净值获取失败，已回退演示数据（{(error or '未知原因')[:160]}）"
+            funds.append(demo)
+        return self._finalize_overview(funds)
+
+    def research_series(self, code: str) -> dict[str, Any]:
+        """Daily cumulative NAV for on-demand fund deep research (S5-003)."""
+        raw = get_raw_fund(f"fund.{code}")
+        if raw is None:
+            raise NotFoundError(f"未找到基金：{code}")
+        today = _today()
+
+        def demo_payload() -> dict[str, Any]:
+            seed = zlib.crc32(raw["symbol"].encode("utf-8")) & 0xFFFFFFFF
+            rng = np.random.default_rng(seed)
+            n_days = 252 * 3
+            index = pd.bdate_range(end=pd.Timestamp(today), periods=n_days)
+            t = np.arange(n_days, dtype=np.float64)
+            vol = float(raw.get("_demo_vol", 0.24))
+            drift = float(raw.get("_demo_drift", 0.055))
+            daily_vol = vol / math.sqrt(252.0)
+            cycle = 0.07 * np.sin(2 * np.pi * t / (252.0 * 2.4) + (seed % 360) / 57.2958)
+            log_ret = (
+                (drift + cycle) / 252.0
+                - 0.5 * daily_vol**2
+                + rng.normal(0.0, daily_vol, n_days)
+            )
+            nav = np.exp(np.cumsum(log_ret))
+            cumulative = {
+                timestamp.strftime("%Y-%m-%d"): round(float(value), 6)
+                for timestamp, value in zip(index, nav)
+            }
+            return {
+                "code": code,
+                "cumulative_nav": cumulative,
+                "is_demo": True,
+                "stale": False,
+            }
+
+        force_demo = bool(self.settings is not None and self.settings.force_demo)
+        if force_demo:
+            return demo_payload()
+        if self.registry is not None and not self.registry.available("eastmoney_fund"):
+            with self._cache_lock:
+                cached = self._cache.get(code)
+            if cached is not None:
+                return {
+                    "code": code,
+                    "cumulative_nav": cached[1].get("cumulative_nav") or {},
+                    "is_demo": False,
+                    "stale": True,
+                }
+            return demo_payload()
+        try:
+            dataset, stale = self._dataset_for(code, True)
+            return {
+                "code": code,
+                "cumulative_nav": dataset.get("cumulative_nav") or {},
+                "is_demo": False,
+                "stale": bool(stale),
+            }
+        except Exception:  # noqa: BLE001 - research falls back to deterministic demo series
+            return demo_payload()
 
 
 # ---------------------------------------------------------------------------
@@ -2022,7 +2366,10 @@ class AppServices:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         settings.ensure_dirs()
+        self.performance = RequestMetrics()
+        self.events = EventLog(settings.logs_dir / "events.jsonl")
         self.registry = ProviderRegistry()
+        self.registry.event_sink = self.events.record
         self.cache = KlineCache(settings.cache_dir)
         self.demo = DemoProvider()
         self.baostock = BaostockProvider()
@@ -2031,7 +2378,19 @@ class AppServices:
         self.kline = KlineService(settings, self.cache, self.registry, self.demo, self.baostock, self.akshare)
         self.kline.instrument_resolver = self.situation.resolve_instrument
         self.market = MarketService(self.kline, self.demo)
-        self.funds = FundService()
+        self.funds_provider = EastmoneyFundProvider()
+        self.funds = FundService(settings, self.registry, self.funds_provider)
+        self.etf_provider = EastmoneyEtfProvider()
+        self.etfs = EtfService(
+            settings, self.registry, self.etf_provider, self.situation.tencent
+        )
+        self.fund_research = FundResearchService(
+            settings,
+            self.registry,
+            self.funds,
+            self.etf_provider,
+            self.situation.tencent,
+        )
         self.lab = LabService(self.kline)
         self.research_datasets = ResearchDatasetService(settings, self.baostock)
         self.factor_lab = FactorLabService(self.research_datasets)
@@ -2063,6 +2422,15 @@ class AppServices:
             self.experiments,
         )
 
+    def diagnostics_bundle(self, limit: int = 100) -> dict[str, Any]:
+        return build_bundle(self, limit)
+
+    def diagnostics_export(self) -> dict[str, Any]:
+        return export_diagnostics(self)
+
+    def performance_snapshot(self, routes_limit: int = 50) -> dict[str, Any]:
+        return build_performance_snapshot(self.performance, routes_limit)
+
     def instruments(self, query: str = "", instrument_type: str | None = None, limit: int = 50) -> dict[str, Any]:
         capped = max(1, min(limit, 200))
         items = self.situation.search_instruments(query, instrument_type, capped)
@@ -2085,6 +2453,7 @@ class AppServices:
             "docs_dir": str(self.settings.docs_dir),
             "cache": self.cache.stats(),
             "docs_count": len(self.docs.list()),
+            "trading_calendar": calendar_meta(),
             "watchlist_count": self.watchlist.count(),
             "source_policy": "历史日线按 BaoStock → AkShare 尝试（港股动态标的日线走腾讯行情）；实时快照/分时/搜索联想用腾讯行情，广度/板块/资金/异动/公告用东方财富，7×24 快讯用新浪财经；全部失败时回退本机缓存或内置演示数据，并在界面明确标注。",
             "read_only": True,

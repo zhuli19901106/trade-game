@@ -65,6 +65,21 @@ async def check_providers(request: Request) -> dict:
     return await asyncio.to_thread(_services(request).check_providers)
 
 
+@router.get("/system/diagnostics")
+async def system_diagnostics(request: Request, limit: int = 100) -> dict:
+    return await asyncio.to_thread(_services(request).diagnostics_bundle, limit)
+
+
+@router.get("/system/diagnostics/export")
+async def system_diagnostics_export(request: Request) -> dict:
+    return await asyncio.to_thread(_services(request).diagnostics_export)
+
+
+@router.get("/system/performance")
+async def system_performance(request: Request, routes: int = 50) -> dict:
+    return await asyncio.to_thread(_services(request).performance_snapshot, routes)
+
+
 @router.get("/instruments")
 async def instruments(
     request: Request,
@@ -95,6 +110,11 @@ async def instrument_fundflow(request: Request, symbol: str, days: int = 30) -> 
 @router.get("/instruments/{symbol}/fundamentals")
 async def instrument_fundamentals(request: Request, symbol: str) -> dict:
     return await asyncio.to_thread(_services(request).situation.get_fundamentals, symbol)
+
+
+@router.get("/instruments/{symbol}/etf")
+async def instrument_etf(request: Request, symbol: str) -> dict:
+    return await asyncio.to_thread(_services(request).etfs.get_etf, symbol)
 
 
 @router.get("/instruments/{symbol}/disclosures/more")
@@ -183,8 +203,8 @@ async def market_movers(request: Request, metric: str = "speed", limit: int = 20
 
 
 @router.get("/market/moneyflow")
-async def market_moneyflow(request: Request, limit: int = 10) -> dict:
-    return await asyncio.to_thread(_services(request).situation.get_moneyflow, limit)
+async def market_moneyflow(request: Request, limit: int = 10, period: str = "today") -> dict:
+    return await asyncio.to_thread(_services(request).situation.get_moneyflow, limit, period)
 
 
 @router.get("/market/news")
@@ -268,6 +288,11 @@ async def watchlist_update(request: Request, symbol: str, payload: WatchlistUpda
 @router.get("/funds/overview")
 async def funds_overview(request: Request) -> dict:
     return await asyncio.to_thread(_services(request).funds.overview)
+
+
+@router.get("/funds/{code}/research")
+async def fund_research(request: Request, code: str) -> dict:
+    return await asyncio.to_thread(_services(request).fund_research.research, code)
 
 
 @router.post("/lab/compare")

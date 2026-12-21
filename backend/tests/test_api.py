@@ -454,6 +454,63 @@ def test_funds_overview(client):
     assert fund["metrics"]["max_drawdown"] <= 0
 
 
+def test_fund_research_endpoint(client):
+    response = client.get("/api/funds/110022/research")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["code"] == "110022" and body["is_demo"] is True
+    assert body["source"] == "demo"
+    assert body["fund"]["is_demo"] is True and isinstance(body["fund"]["managers"], list)
+    assert body["risk_stats"]["is_demo"] is True
+    assert body["risk_stats"]["return_3y_annualized"] is not None
+    assert body["rating_explanation"]["not_official"] is True
+    assert "演示" in body["rating_explanation"]["explanation"]
+    assert body["style_box"]["is_demo"] is True
+    assert body["style_box"]["available"] is True
+    assert body["style_box"]["size_key"] in {"large", "mid", "small"}
+    assert body["style_box"]["style_key"] in {"value", "blend", "growth"}
+    assert body["peers"]["group"] == "主动权益" and body["peers"]["size"] == 4
+    assert any(row["selected"] for row in body["peers"]["rows"])
+    assert len(body["caveats"]) >= 4
+
+    gold = client.get("/api/funds/000216/research")
+    assert gold.status_code == 200
+    gold_body = gold.json()
+    assert gold_body["style_box"]["available"] is False
+    assert "不适用" in gold_body["style_box"]["reason"]
+
+    missing = client.get("/api/funds/999999/research")
+    assert missing.status_code == 404
+
+
+def test_etf_profile_endpoint(client):
+    response = client.get("/api/instruments/sh.510300/etf")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["symbol"] == "sh.510300" and body["is_demo"] is True
+    assert body["source"] == "demo" and body["source_label"] == "演示数据"
+    assert body["profile"]["fund_type"].startswith("演示")
+    assert body["premium"]["basis"] == "iopv" and body["premium"]["iopv"] > 0
+    assert body["premium"]["premium_rate"] is not None
+    assert body["tracking"]["available"] is True
+    assert [window["key"] for window in body["tracking"]["windows"]] == ["1y", "3y"]
+    assert len(body["holdings"]["items"]) == 10
+    assert body["fees"]["source"] == "demo" and len(body["caveats"]) >= 4
+
+    bond = client.get("/api/instruments/sh.511010/etf").json()
+    assert bond["tracking"]["available"] is False and "债券" in bond["tracking"]["reason"]
+    assert bond["holdings"]["kind"] == "bond"
+    gold = client.get("/api/instruments/sh.518880/etf").json()
+    assert gold["holdings"]["items"] == [] and gold["holdings"]["note"]
+
+    stock = client.get("/api/instruments/sh.600519/etf")
+    assert stock.status_code == 400
+    fund = client.get("/api/instruments/fund.110022/etf")
+    assert fund.status_code == 400
+    missing = client.get("/api/instruments/sh.999999/etf")
+    assert missing.status_code == 404
+
+
 def test_lab_compare(client):
     response = client.post(
         "/api/lab/compare",

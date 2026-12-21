@@ -1436,7 +1436,7 @@ export function FactorLabPanel() {
               </div>
               <div className="peer-card">
                 <span className="peer-label">最大 |ρ|</span>
-                <span className={`peer-value num ${corrResult.max_abs_corr != null && corrResult.max_abs_corr >= 0.7 ? 'down' : ''}`}>
+                <span className={`peer-value num ${corrResult.max_abs_corr != null && corrResult.max_abs_corr >= 0.7 ? 'text-warn' : ''}`}>
                   {corrResult.max_abs_corr != null ? corrResult.max_abs_corr.toFixed(3) : '—'}
                 </span>
                 <span className="peer-sub">
@@ -1447,7 +1447,7 @@ export function FactorLabPanel() {
               </div>
               <div className="peer-card">
                 <span className="peer-label">高相关因子对（|ρ| ≥ 0.7）</span>
-                <span className={`peer-value num ${corrResult.high_corr_pairs.length > 0 ? 'down' : ''}`}>
+                <span className={`peer-value num ${corrResult.high_corr_pairs.length > 0 ? 'text-warn' : ''}`}>
                   {corrResult.high_corr_pairs.length}
                 </span>
                 <span className="peer-sub">

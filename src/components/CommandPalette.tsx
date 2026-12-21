@@ -34,7 +34,7 @@ const PAGE_ITEMS: { title: string; subtitle: string; path: string; keywords: str
   { title: '研究实验室', subtitle: '风险收益对比、相关性矩阵', path: '/lab', keywords: '实验室 对比 相关性 风险 lab', icon: FlaskConical },
   { title: '策略回测', subtitle: '双均线回测与错误示范对照', path: '/backtest', keywords: '回测 双均线 策略 backtest', icon: TrendingUp },
   { title: '日常 · 每日复盘', subtitle: '每日复盘 / 预警中心 / 条件选股 / 决策日志（本机）', path: '/daily', keywords: '日常 每日复盘 复盘 草稿 预警 条件选股 筛选 选股 决策日志 研究日志 偏差 journal', icon: ListChecks },
-  { title: '学习中心', subtitle: '系统课程、学习路径与概念词典', path: '/learn', keywords: '学习 教程 文档 learn docs 词典 口径 glossary 概念 指标 公式 名词 词条 说明', icon: BookOpen },
+  { title: '学习中心', subtitle: '系统课程、经典专著研读（投资科学 / Hull 衍生品）、学习路径与概念词典', path: '/learn', keywords: '学习 教程 文档 learn docs 词典 口径 glossary 概念 指标 公式 名词 词条 说明 投资科学 期权 期货 衍生品 Hull 随机过程 BSM 希腊字母 VaR', icon: BookOpen },
   { title: '设置与数据源', subtitle: '数据源状态、缓存、口径与合规', path: '/settings', keywords: '设置 数据源 缓存 settings', icon: Settings },
 ];
 

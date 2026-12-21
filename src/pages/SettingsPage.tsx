@@ -5,6 +5,9 @@ import { useApi } from '../hooks/useApi';
 import type { ProviderStatus, SystemStatus } from '../types';
 import { PageHeader } from '../components/PageHeader';
 import { BackupPanel } from '../components/settings/BackupPanel';
+import { DiagnosticsPanel } from '../components/settings/DiagnosticsPanel';
+import { PerformancePanel } from '../components/settings/PerformancePanel';
+import { AccessibilityPanel } from '../components/settings/AccessibilityPanel';
 import { ErrorState, LoadingState } from '../components/StateViews';
 import { fmtDateTime } from '../lib/format';
 
@@ -66,6 +69,11 @@ export function SettingsPage() {
       />
 
       {checkError && <div className="banner banner-warn">{checkError}</div>}
+      {data?.trading_calendar?.warning && (
+        <div className="banner banner-warn calendar-warning" role="status">
+          {data.trading_calendar.warning}
+        </div>
+      )}
       {status.loading && !data && <LoadingState text="正在读取系统状态…" />}
       {status.error && !data && <ErrorState message={status.error} onRetry={status.reload} />}
 
@@ -162,6 +170,12 @@ export function SettingsPage() {
                 <dd><code>{data.data_dir}</code></dd>
                 <dt>教程目录</dt>
                 <dd><code>{data.docs_dir}</code></dd>
+                <dt>交易日历</dt>
+                <dd>
+                  {data.trading_calendar?.available
+                    ? `内置 A 股（${data.trading_calendar.start_date} ~ ${data.trading_calendar.end_date}，含法定节假日休市；超出范围按工作日近似）`
+                    : '不可用，按工作日近似（法定节假日可能误判）'}
+                </dd>
                 <dt>默认历史起点</dt>
                 <dd className="num">{data.runtime.history_start}</dd>
                 <dt>缓存有效期</dt>
@@ -176,6 +190,12 @@ export function SettingsPage() {
 
           <BackupPanel />
 
+          <DiagnosticsPanel />
+
+          <PerformancePanel />
+
+          <AccessibilityPanel />
+
           <div className="settings-grid">
             <section className="panel">
               <div className="panel-header">
@@ -187,8 +207,8 @@ export function SettingsPage() {
               <ul className="plain-list">
                 <li><strong>只读研究：</strong>当前版本不接入任何券商、银行或基金销售账户，不具备下单与资金划转能力。</li>
                 <li><strong>真实数据优先：</strong>历史行情按 BaoStock → AkShare 顺序尝试，均不可用时回退到内置演示数据。</li>
-                <li><strong>演示数据必标注：</strong>所有模拟数据都会在界面显示「演示数据」标记；基金模块当前为演示净值与演示指标。</li>
-                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。</li>
+                <li><strong>演示数据必标注：</strong>所有模拟数据都会在界面显示「演示数据」标记；基金模块已接入东方财富公开场外基金净值/累计净值/费率/规模/经理，真实源失败时逐只回退缓存（标「缓存」）或明确标注的演示数据（标「演示」）。</li>
+                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）、运行事件日志（`data/logs/events.jsonl`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。</li>
                 <li><strong>非商业用途：</strong>免费数据源一般仅允许个人学习研究使用，请勿将数据用于商业产品或对外分发。</li>
                 <li><strong>风险提示：</strong>软件中的指标、回测与教程仅用于学习，不构成任何投资建议。</li>
               </ul>
@@ -217,19 +237,31 @@ export function SettingsPage() {
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-live">已完成 · 研究实验室 2.0</span>
-                  <span>收益归因（β/α）、10 因子与 PIT 财务、多因子合成（自定义权重/正交化/IC 加权）与相关性、市值·行业中性化、5 类策略回测与滚动前推、成本敏感性、事件研究、实验档案；学习中心含 10 章课程与 55 条概念词典。</span>
+                  <span>收益归因（β/α）、10 因子与 PIT 财务、多因子合成（自定义权重/正交化/IC 加权）与相关性、市值·行业中性化、5 类策略回测与滚动前推、成本敏感性、事件研究、实验档案；学习中心含 10 章基础课程 + 12 讲经典专著研读（《投资科学》《期权、期货及其他衍生品》）与 72 条概念词典。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-live">已完成 · 日常闭环 M1–M5</span>
                   <span>每日复盘草稿、观察池规则与预警中心、条件选股（候选池内）、决策/研究日志（5 条规则型可复盘提示）及 M5：学习中心第一周任务/章节自测自评/概念已读与后台进度保存、设置页本机数据备份导出/导入（merge/replace、核对预览、跳过明细，实验档案可选）。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-warn">后续 · 视需要再规划</span>
-                  <span>Phase 4 非暂缓项已全部上线；后续增强（如节假日交易日历、真实基金净值、安装包/自动更新）需单独确认后再排期。</span>
+                  <span className="badge badge-live">已完成 · 基金真实净值</span>
+                  <span>场外基金 10 只样本接入东方财富公开净值/累计净值、阶段收益、回撤/波动/夏普、管理/托管/销售服务费、规模与现任经理；逐只缓存，失败回退缓存或明确标注演示；教学星级为本页样本内夏普分位（非晨星官方评级）。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-live">已完成 · ETF 资料</span>
+                  <span>沪深 ETF 折溢价/IOPV（腾讯行情，注明盘中估算/收盘快照）、基金档案与费率、季报前十大股票/债券持仓；6 只权益指数 ETF 提供近 1 年/近 3 年简化跟踪误差与跟踪偏离，债券/黄金/QDII 明确显示未计算原因（行情页「ETF 资料」`?tab=etf`）。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-live">已完成 · 基金深度研究</span>
+                  <span>基金页详情下方「基金深度研究」：风险调整收益（含索提诺/正收益日占比）、教学星级解释、简化风格箱（前十大持仓市值/PE/PB 代理，方法演示非晨星官方）、同类组经理/规模/费率对比；真实/缓存/演示逐项标注。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-warn">后续 · 待用户确认</span>
+                  <span>Phase 4 非暂缓项与基金方向 B（S5-001 真实净值 / S5-002 ETF 资料 / S5-003 深度研究）已全部上线，并已补内置 A 股交易日历、板块三类新浪备用源、全景资金流 3/5 日窗口与性能基线采样（PLT-004）；后续增强（如东财限流下的资金流真实备用源、研究实验室增强、安装包/自动更新等）需单独确认后再排期。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-muted">后续 / 暂缓</span>
-                  <span>真实基金净值与 ETF 折溢价、衍生品专题暂缓（2026-12-20 决定）；Electron 安装包与自动更新后续安排；本地模拟组合（S4-004）暂缓。</span>
+                  <span>衍生品专题暂缓（2026-12-20 决定）；Electron 安装包与自动更新按用户意见不急；本地模拟组合（S4-004）暂缓；2027 交易日历需在数据源发布后重跑更新脚本。</span>
                 </div>
               </div>
             </section>

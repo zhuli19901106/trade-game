@@ -3,6 +3,7 @@ import { Layers } from 'lucide-react';
 import { api } from '../../api/client';
 import { useLiveApi } from '../../hooks/useLiveApi';
 import { navigate } from '../../hooks/useHashRoute';
+import { activateOnKey } from '../../lib/a11y';
 import type { SectorsResponse } from '../../types';
 import { PanelShell, DataMeta } from './PanelShell';
 import { GlossaryLink } from '../GlossaryLink';
@@ -60,8 +61,8 @@ export function SectorPanel({ trading, refreshNonce }: SectorPanelProps) {
       }
       explain={
         <>
-          <p><strong>看什么：</strong>行业 / 概念 / 地区板块的当日涨幅、主力净流入与领涨股。板块行可点击查看成分股（Top 20），领涨股可点击进入个股详情。</p>
-          <p><strong>口径：</strong>板块行情来自东方财富板块列表；涨幅为板块指数口径；主力净流入为东方财富估算口径（通常为超大单 + 大单净额，不等于机构真实持仓变化）；“领涨股”为板块内当日涨幅居前的样本股。</p>
+          <p><strong>看什么：</strong>行业 / 概念 / 地区板块的当日涨幅、主力净流入与领涨股。板块行可点击查看成分股（东财源 Top 20；新浪备用源最多 100 只），领涨股可点击进入个股详情。</p>
+          <p><strong>口径：</strong>板块行情优先来自东方财富板块列表；东财限流时行业 / 概念 / 地区都会切换新浪备用源（来源徽标显示“新浪财经（备用源）”，不提供主力净流入，显示 —）。主力净流入为东方财富估算口径（通常为超大单 + 大单净额，不等于机构真实持仓变化）；“领涨股”为板块内当日涨幅居前的样本股。</p>
           <p><strong>限制：</strong>当前公开接口未提供“风格板块”列表，因此本版只做行业 / 概念 / 地区；榜单仅展示涨幅靠前的板块，不代表全部板块，也不构成推荐。</p>
           <p className="glossary-link-row">
             <GlossaryLink id="sectors" label="板块主线" />
@@ -92,7 +93,10 @@ export function SectorPanel({ trading, refreshNonce }: SectorPanelProps) {
                   <tr
                     key={item.code}
                     className="clickable-row"
+                    tabIndex={0}
+                    aria-label={`查看 ${item.name} 板块成分`}
                     onClick={() => navigate(`/sector/${item.code}`)}
+                    onKeyDown={(event) => activateOnKey(event, () => navigate(`/sector/${item.code}`))}
                     title={`查看 ${item.name} 板块成分`}
                   >
                     <td className="num muted">{index + 1}</td>
@@ -129,7 +133,7 @@ export function SectorPanel({ trading, refreshNonce }: SectorPanelProps) {
           </div>
           {sectors.error && <div className="error-text small-text">刷新失败，显示上次数据：{sectors.error}</div>}
           <p className="footnote">
-            点击板块行查看成分股 · 点击领涨股直达个股详情 · 主力净流入为估算口径，点击右上角 ? 查看说明。
+            点击板块行查看成分股 · 点击领涨股直达个股详情 · 主力净流入为估算口径（新浪备用源无此字段时显示 —），点击右上角 ? 查看说明。
           </p>
         </>
       )}

@@ -552,24 +552,29 @@ class SituationService:
                 except Exception as exc:  # noqa: BLE001
                     primary_error = str(exc)
                     primary_latency = (time.perf_counter() - started) * 1000.0
-            if kind == "industry":
-                try:
-                    items = self.sina_alt.get_industry_boards(limit_n)
-                except Exception as exc:  # noqa: BLE001
-                    raise ProviderError(
-                        f"{primary_error or '东方财富板块接口不可用'}；新浪行业备用源失败：{exc}"
-                    ) from exc
-                return {
-                    "kind": kind,
-                    "label": "行业板块（新浪备用源）",
-                    "items": items,
-                    "trade_date": td,
-                    "_source": "sina",
-                    "_source_label": "新浪财经（备用源）",
-                    "_primary_error": primary_error,
-                    "_primary_latency_ms": primary_latency,
-                }
-            raise ProviderError(primary_error or "东方财富板块接口冷却中，该类型暂无备用源")
+            # All three board kinds have a real Sina fallback:
+            # industry -> newSinaHy, concept/region -> newFLJK (class/area).
+            try:
+                items = self.sina_alt.get_alt_boards(kind, limit_n)
+            except Exception as exc:  # noqa: BLE001
+                raise ProviderError(
+                    f"{primary_error or '东方财富板块接口不可用'}；新浪板块备用源失败：{exc}"
+                ) from exc
+            fallback_labels = {
+                "industry": "行业板块（新浪备用源）",
+                "concept": "概念板块（新浪备用源）",
+                "region": "地域板块（新浪备用源）",
+            }
+            return {
+                "kind": kind,
+                "label": fallback_labels[kind],
+                "items": items,
+                "trade_date": td,
+                "_source": "sina",
+                "_source_label": "新浪财经（备用源）",
+                "_primary_error": primary_error,
+                "_primary_latency_ms": primary_latency,
+            }
 
         def demo() -> dict[str, Any]:
             td = get_market_status()["trade_date"]
@@ -586,7 +591,7 @@ class SituationService:
             "eastmoney_list",
             fetch,
             demo,
-            always_try=(kind == "industry"),
+            always_try=True,
         )
 
     @staticmethod
@@ -625,12 +630,18 @@ class SituationService:
         board_code = code.strip()
         ttl = self._ttl(30, 300)
 
-        if re.fullmatch(r"new_[A-Za-z0-9_]+", board_code):
+        if re.fullmatch(r"(?:new_|gn_|diyu_|hangye_)[A-Za-z0-9_]+", board_code):
+            # Sina codes are case-sensitive for some concepts (e.g. gn_CXOgn);
+            # preserve the caller's spelling for lookup and canonicalize from info.
+            cache_code = board_code.lower()
+
             def fetch_sina() -> dict[str, Any]:
                 td = get_market_status()["trade_date"]
-                info = self.sina_alt.get_industry_info(board_code)
-                total = self.sina_alt.get_industry_count(board_code)
-                members = self.sina_alt.get_industry_members(board_code, 100)
+                info = self.sina_alt.get_sector_info(board_code)
+                canonical = str(info.get("code") or board_code)
+                info["code"] = canonical
+                total = self.sina_alt.get_industry_count(canonical)
+                members = self.sina_alt.get_industry_members(canonical, 100)
                 if total is not None and total < len(members):
                     members = members[:total]
                 lead_stock = info.get("lead_stock")
@@ -677,11 +688,13 @@ class SituationService:
                     "trade_date": td,
                 }
 
-            return self._cached(f"sector:{board_code}", ttl, "sina", fetch_sina, demo_sina)
+            return self._cached(f"sector:{cache_code}", ttl, "sina", fetch_sina, demo_sina)
 
         normalized = board_code.upper()
         if not re.fullmatch(r"BK\d{3,8}", normalized):
-            raise ServiceError("板块代码格式应为 BKxxxx 或 new_xxx")
+            raise ServiceError(
+                "板块代码格式应为 BKxxxx、new_xxx（新浪行业）、gn_xxx（新浪概念）、diyu_xxx（新浪地域）或 hangye_xxx"
+            )
         board_code = normalized
 
         def enrich_board(info: dict[str, Any], members: list[dict[str, Any]], td: str) -> dict[str, Any]:
@@ -790,30 +803,40 @@ class SituationService:
             f"movers:{metric}:{limit_n}", ttl, "eastmoney_list", fetch, demo, always_try=True
         )
 
-    def get_moneyflow(self, limit: int = 10) -> dict[str, Any]:
+    def get_moneyflow(self, limit: int = 10, period: str = "today") -> dict[str, Any]:
         limit_n = _limit(limit, 10, 20)
+        period_n = (period or "today").strip().lower()
+        period_labels = {"today": "今日", "3d": "3日", "5d": "5日"}
+        if period_n not in period_labels:
+            raise ServiceError("period 仅支持 today / 3d / 5d")
+        period_label = period_labels[period_n]
+        pct_label = "涨跌幅" if period_n == "today" else f"{period_label}涨跌幅"
         ttl = self._ttl(20, 600)
 
         def fetch() -> dict[str, Any]:
             td = get_market_status()["trade_date"]
             return {
-                "period": "today",
+                "period": period_n,
+                "period_label": period_label,
+                "pct_label": pct_label,
                 "limit": limit_n,
-                "inflow": self.eastmoney.get_top("f62", 1, limit_n),
-                "outflow": self.eastmoney.get_top("f62", 0, limit_n),
+                "inflow": self.eastmoney.get_moneyflow_top(period_n, 1, limit_n),
+                "outflow": self.eastmoney.get_moneyflow_top(period_n, 0, limit_n),
                 "trade_date": td,
             }
 
         def demo() -> dict[str, Any]:
             td = get_market_status()["trade_date"]
             return {
-                "period": "today",
+                "period": period_n,
+                "period_label": period_label,
+                "pct_label": pct_label,
                 "limit": limit_n,
-                **self.demo.moneyflow(limit_n, td),
+                **self.demo.moneyflow(limit_n, td, period_n),
                 "trade_date": td,
             }
 
-        return self._cached(f"moneyflow:{limit_n}", ttl, "eastmoney_list", fetch, demo)
+        return self._cached(f"moneyflow:{period_n}:{limit_n}", ttl, "eastmoney_list", fetch, demo)
 
     def get_news(self, limit: int = 30) -> dict[str, Any]:
         limit_n = _limit(limit, 30, 50)

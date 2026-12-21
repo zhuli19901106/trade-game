@@ -20,6 +20,7 @@ import { useApi } from './hooks/useApi';
 import { useAlertMonitor } from './hooks/useAlertMonitor';
 import { navigate, useHashRoute } from './hooks/useHashRoute';
 import { api } from './api/client';
+import { markAppMounted } from './lib/perf';
 import type { SystemStatus } from './types';
 import { SituationPage } from './pages/SituationPage';
 import { SectorPage } from './pages/SectorPage';
@@ -80,6 +81,10 @@ function App() {
   if (first === 'market' && route.segments[1]) {
     lastMarketSymbol.current = route.segments[1];
   }
+
+  useEffect(() => {
+    markAppMounted();
+  }, []);
 
   useEffect(() => {
     contentRef.current?.scrollTo({ top: 0 });
@@ -224,6 +229,19 @@ function App() {
 
   return (
     <div className="app-shell">
+      <button
+        type="button"
+        className="skip-link"
+        onClick={() => {
+          const main = document.getElementById('main-content');
+          if (main instanceof HTMLElement) {
+            main.focus();
+            main.scrollIntoView({ block: 'start' });
+          }
+        }}
+      >
+        跳到主要内容
+      </button>
       <header className="titlebar">
         <div className="titlebar-left">
           <span className="brand-mark">TG</span>
@@ -241,9 +259,9 @@ function App() {
       </header>
 
       <div className="app-body">
-        <aside className="sidebar">
+        <aside className="sidebar" aria-label="侧边栏">
           <button type="button" className="sidebar-search" onClick={() => setCommandOpen(true)}>
-            <Search size={14} />
+            <Search size={14} aria-hidden="true" />
             <span>股票 / 代码 / 拼音首字母</span>
             <kbd>Ctrl K</kbd>
           </button>
@@ -305,7 +323,7 @@ function App() {
           </div>
         </aside>
 
-        <main className="content" ref={contentRef}>
+        <main className="content" id="main-content" ref={contentRef} tabIndex={-1} aria-label="主要内容">
           {page}
         </main>
       </div>

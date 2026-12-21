@@ -112,6 +112,53 @@ const LEARNING_STAGES: StageDef[] = [
   },
 ];
 
+interface BookTrackDef {
+  key: string;
+  bookTitle: string;
+  author: string;
+  originalTitle: string;
+  tagline: string;
+  description: string;
+  slugs: string[];
+}
+
+const BOOK_TRACKS: BookTrackDef[] = [
+  {
+    key: 'investment-science',
+    bookTitle: '《投资科学》',
+    author: 'David G. Luenberger',
+    originalTitle: 'Investment Science',
+    tagline: '现金流折现 → 风险与效用 → 组合/CAPM/APT → 绩效评价 → 衍生品与风险管理',
+    description:
+      '顺着 Luenberger 的统一框架，把确定性现金流、固定收益、均值—方差组合、CAPM/APT、绩效评价与无套利衍生品定价连成一条线；每讲配原创数值示例、常见误区与可复现练习，是进入量化金融的理论骨架。',
+    slugs: [
+      '10-investment-science-cashflow',
+      '11-investment-science-utility-portfolio',
+      '12-investment-science-capm-apt',
+      '13-investment-science-performance',
+      '14-investment-science-derivatives',
+      '15-investment-science-risk-capstone',
+    ],
+  },
+  {
+    key: 'hull-derivatives',
+    bookTitle: '《期权、期货及其他衍生品》',
+    author: 'John C. Hull',
+    originalTitle: 'Options, Futures, and Other Derivatives',
+    tagline: '期货与套保 → 利率与互换 → 期权与二叉树 → BSM 与 Greeks → 波动率微笑/策略/数值方法 → 信用风险与 VaR',
+    description:
+      '按 Hull 的市场机制与定价脉络，系统研读远期/期货、利率与互换、期权性质与二叉树、Black-Scholes-Merton 与希腊字母、波动率微笑与策略、信用衍生品与 VaR/风险管理。理论演练为主，不接真实衍生品交易或回测。',
+    slugs: [
+      '16-hull-futures-hedging',
+      '17-hull-rates-swaps',
+      '18-hull-options-binomial',
+      '19-hull-bsm-greeks',
+      '20-hull-volatility-strategies',
+      '21-hull-credit-risk-var',
+    ],
+  },
+];
+
 function nodeText(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(nodeText).join('');
@@ -256,7 +303,14 @@ function LearnCatalog({
   const percent = docList.length ? Math.round((readSlugs.filter((slug) => docList.some((doc) => doc.slug === slug)).length / docList.length) * 100) : 0;
   const nextDoc = docList.find((doc) => !readSet.has(doc.slug)) ?? docList[0];
   const docBySlug = useMemo(() => new Map(docList.map((doc) => [doc.slug, doc])), [docList]);
-  const stagedSlugs = useMemo(() => new Set(LEARNING_STAGES.flatMap((stage) => stage.slugs)), []);
+  const stagedSlugs = useMemo(
+    () =>
+      new Set([
+        ...LEARNING_STAGES.flatMap((stage) => stage.slugs),
+        ...BOOK_TRACKS.flatMap((track) => track.slugs),
+      ]),
+    [],
+  );
   const otherDocs = docList.filter((doc) => !stagedSlugs.has(doc.slug));
   const glossaryCounts = useMemo(
     () =>
@@ -304,11 +358,11 @@ function LearnCatalog({
     <div className="learn-catalog">
       <section className="panel learn-hero">
         <div className="learn-hero-main">
-          <div className="learn-hero-eyebrow">系统课程 · 从零基础到可复现研究</div>
+          <div className="learn-hero-eyebrow">系统课程 · 经典专著研读 · 从零基础到可复现研究</div>
           <h2>一套课程，一个知识库，一条从“看得懂”到“验得清”的学习路径</h2>
           <p>
-            学习中心把{'\u300c'}课程章节{'\u300d'}与{'\u300c'}概念词典{'\u300d'}放在同一个入口：
-            每章给出学习目标、核心概念、软件动手步骤与自测题；遇到不熟悉的指标、公式或数据口径，可直接在同一页切换到概念词典查阅定义、来源与局限。
+            学习中心把{'\u300c'}基础课程{'\u300d'}、{'\u300c'}经典专著研读{'\u300d'}与{'\u300c'}概念词典{'\u300d'}放在同一个入口：
+            基础课程从软件操作讲起，经典研读顺着 Luenberger《投资科学》与 Hull《期权、期货及其他衍生品》的脉络系统展开；每讲给出学习目标、核心概念、动手练习与自测题，遇到不熟悉的指标、公式或数据口径，可直接在同一页切换到概念词典查阅定义、来源与局限。
           </p>
           <div className="learn-hero-actions">
             {nextDoc && (
@@ -329,7 +383,7 @@ function LearnCatalog({
         </div>
         <div className="learn-hero-stats">
           <div className="learn-stat">
-            <span className="learn-stat-value num">{docList.length || 10}</span>
+            <span className="learn-stat-value num">{docList.length || 22}</span>
             <span className="learn-stat-label">课程章节</span>
           </div>
           <div className="learn-stat">
@@ -348,7 +402,7 @@ function LearnCatalog({
             <span style={{ width: `${percent}%` }} />
           </div>
           <span className="muted small-text">
-            已读 {readSlugs.filter((slug) => docList.some((doc) => doc.slug === slug)).length} / {docList.length || 10} 章（进度保存在本机后端，刷新保留）
+            已读 {readSlugs.filter((slug) => docList.some((doc) => doc.slug === slug)).length} / {docList.length || 22} 章（进度保存在本机后端，刷新保留）
           </span>
         </div>
       </section>
@@ -416,6 +470,49 @@ function LearnCatalog({
             </div>
           </section>
 
+          <section className="learn-section learn-books-section">
+            <div className="learn-section-head">
+              <div>
+                <h2>经典专著研读</h2>
+                <p className="muted">
+                  顺着两部量化金融经典著作的脉络系统研读：先读《投资科学》打牢现金流、风险、组合与衍生品定价骨架，再进入 Hull 的衍生品市场机制、二叉树/BSM、Greeks、波动率微笑与信用/VaR 风险管理。全部为提高原创中文讲义；衍生品部分仅理论演练（本项目暂不接入衍生品交易/回测）。
+                </p>
+              </div>
+            </div>
+            <div className="learn-book-tracks">
+              {BOOK_TRACKS.map((track) => {
+                const trackDocs = track.slugs
+                  .map((slug) => docBySlug.get(slug))
+                  .filter((doc): doc is DocMeta => Boolean(doc));
+                if (!trackDocs.length) return null;
+                const trackDone = trackDocs.filter((doc) => readSet.has(doc.slug)).length;
+                return (
+                  <div key={track.key} className="panel learn-book-track">
+                    <div className="learn-book-track-head">
+                      <div>
+                        <span className="learn-book-track-kicker">
+                          经典研读 · {track.originalTitle}
+                        </span>
+                        <h3>
+                          {track.bookTitle}
+                          <span className="learn-book-author"> · {track.author}</span>
+                        </h3>
+                        <p className="learn-book-track-desc">{track.description}</p>
+                      </div>
+                      <span className="muted small-text num learn-book-track-progress">
+                        {trackDone}/{trackDocs.length} 已读
+                      </span>
+                    </div>
+                    <div className="learn-book-track-tagline">{track.tagline}</div>
+                    <div className="learn-book-track-docs">
+                      {trackDocs.map((doc) => renderDocCard(doc, true))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
           <section className="learn-two-col">
             <div className="panel learn-guide-card">
               <h3>
@@ -438,6 +535,10 @@ function LearnCatalog({
                 <li>
                   <strong>用实验记录沉淀发现。</strong>
                   完成第 10 章模板后，可把回测/因子/事件研究保存进实验室的「实验档案」，形成可复现的研究记录。
+                </li>
+                <li>
+                  <strong>按需进入经典研读。</strong>
+                  《投资科学》偏理论骨架与均衡定价；Hull 偏衍生品市场机制与定价/风险。先理解假设与公式来源，再用自测题和纸面练习检验；衍生品章节不提供交易建议，本项目也不接入衍生品回测。
                 </li>
               </ol>
             </div>
@@ -828,7 +929,7 @@ export function LearnPage({ slug, view, glossaryId }: LearnPageProps) {
     <div className="page learn-page">
       <PageHeader
         title="学习中心"
-        subtitle="成体系的教学独立模块：课程章节 + 概念词典 + 软件动手 + 自测题，从零基础到可复现研究。"
+        subtitle={`成体系的教学独立模块：基础课程 + 经典专著研读（《投资科学》《期权、期货及其他衍生品》）+ 概念词典（${GLOSSARY_ENTRIES.length} 词条）+ 软件动手 + 自测题。`}
       />
       <LearnTabs view={activeView} docCount={docList.length} readCount={readSlugs.length} />
       {progressError && (

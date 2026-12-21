@@ -1,0 +1,230 @@
+{
+  "format": "tradegame-fundflow-probe",
+  "version": 1,
+  "generated_at": "2026-12-21T11:57:46+00:00",
+  "app": {
+    "name": "Trade Game",
+    "version": "probe"
+  },
+  "sources": {
+    "eastmoney_clist": {
+      "available": false,
+      "elapsed_ms": 446.5,
+      "error": "ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+      "data": null
+    },
+    "eastmoney_ulist": {
+      "available": false,
+      "elapsed_ms": 1132.9,
+      "error": "ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+      "data": null
+    },
+    "eastmoney_fflow_push2": {
+      "available": true,
+      "elapsed_ms": 157.4,
+      "error": null,
+      "data": {
+        "status": 200,
+        "rows": 1,
+        "first_date": "2026-12-21",
+        "last_date": "2026-12-21"
+      }
+    },
+    "eastmoney_fflow_push2his": {
+      "available": true,
+      "elapsed_ms": 300.3,
+      "error": null,
+      "data": {
+        "status": 200,
+        "rows": 30,
+        "first_date": "2026-11-10",
+        "last_date": "2026-12-21"
+      }
+    },
+    "sina_board_industry": {
+      "available": true,
+      "elapsed_ms": 170.6,
+      "error": null,
+      "data": {
+        "label": "industry",
+        "rows": 5,
+        "fields": [
+          "lead_name",
+          "lead_symbol",
+          "name",
+          "net_inflow",
+          "net_inflow_ratio_pct",
+          "pct_chg",
+          "sector_code"
+        ],
+        "top": [
+          {
+            "sector_code": "new_dzxx",
+            "name": "电子信息",
+            "net_inflow": 21388398459.61,
+            "net_inflow_ratio_pct": 15.1802
+          },
+          {
+            "sector_code": "new_dzqj",
+            "name": "电子器件",
+            "net_inflow": 11216248214.3,
+            "net_inflow_ratio_pct": 13.5485
+          },
+          {
+            "sector_code": "new_jxhy",
+            "name": "机械行业",
+            "net_inflow": 4849470763.24,
+            "net_inflow_ratio_pct": 8.078
+          }
+        ]
+      }
+    },
+    "sina_board_concept": {
+      "available": true,
+      "elapsed_ms": 39.3,
+      "error": null,
+      "data": {
+        "label": "concept",
+        "rows": 5,
+        "fields": [
+          "lead_name",
+          "lead_symbol",
+          "name",
+          "net_inflow",
+          "net_inflow_ratio_pct",
+          "pct_chg",
+          "sector_code"
+        ],
+        "top": [
+          {
+            "sector_code": "gn_gqjl",
+            "name": "股权激励",
+            "net_inflow": 13859312159.46,
+            "net_inflow_ratio_pct": 11.7754
+          },
+          {
+            "sector_code": "gn_gfjg",
+            "name": "国防军工",
+            "net_inflow": 12529859065.03,
+            "net_inflow_ratio_pct": 15.6712
+          },
+          {
+            "sector_code": "gn_jght",
+            "name": "军工航天",
+            "net_inflow": 11128047407.13,
+            "net_inflow_ratio_pct": 16.4752
+          }
+        ]
+      }
+    },
+    "sina_board_region": {
+      "available": true,
+      "elapsed_ms": 44.8,
+      "error": null,
+      "data": {
+        "label": "classification_industry_or_region",
+        "rows": 5,
+        "fields": [
+          "lead_name",
+          "lead_symbol",
+          "name",
+          "net_inflow",
+          "net_inflow_ratio_pct",
+          "pct_chg",
+          "sector_code"
+        ],
+        "top": [
+          {
+            "sector_code": "hangye_ZI65",
+            "name": "软件和信息技术服",
+            "net_inflow": 24051428175.159,
+            "net_inflow_ratio_pct": 16.2274
+          },
+          {
+            "sector_code": "hangye_ZC39",
+            "name": "计算机、通信和其",
+            "net_inflow": 17449828741.985,
+            "net_inflow_ratio_pct": 5.4402
+          },
+          {
+            "sector_code": "hangye_ZC38",
+            "name": "电气机械和器材制",
+            "net_inflow": 10443086950.95,
+            "net_inflow_ratio_pct": 11.3261
+          }
+        ]
+      }
+    },
+    "sina_stock_intraday": {
+      "available": true,
+      "elapsed_ms": 37.1,
+      "error": null,
+      "data": {
+        "keys": [
+          "changeratio",
+          "curr_capital",
+          "name",
+          "netamount",
+          "r0",
+          "r0_in",
+          "r0_out",
+          "r0x_ratio",
+          "r1",
+          "r1_in",
+          "r1_out",
+          "r2",
+          "r2_in",
+          "r2_out",
+          "r3",
+          "r3_in",
+          "r3_out",
+          "trade",
+          "turnover",
+          "volume"
+        ],
+        "has_r0_r3_tiers": true,
+        "netamount": -48428462.07,
+        "note": "仅当日分时/日内分档（新浪口径），无历史序列"
+      }
+    },
+    "sina_stock_history": {
+      "available": true,
+      "elapsed_ms": 61.5,
+      "error": null,
+      "data": {
+        "rows": 30,
+        "first_date": "2026-12-21",
+        "last_date": "2026-11-10",
+        "keys": [
+          "cate_na",
+          "cate_ra",
+          "changeratio",
+          "cnt_r0x_ratio",
+          "netamount",
+          "opendate",
+          "r0_net",
+          "r0_ratio",
+          "r0x_ratio",
+          "ratioamount",
+          "trade",
+          "turnover"
+        ],
+        "has_r1_r3_tiers": false
+      }
+    },
+    "ths_stock_fund_flow": {
+      "available": false,
+      "elapsed_ms": 204.6,
+      "error": "HTTPError: 401 Client Error: Unauthorized for url: https://data.10jqka.com.cn/funds/ggzjl/field/zdf/order/desc/ajax/1/free/1/",
+      "data": null
+    }
+  },
+  "conclusions": [
+    "东财 clist/ulist 对当前 IP 仍限流（RemoteDisconnected），大盘资金流排行（今日/3日/5日）继续走 stale 缓存 → 明确标注演示数据，不伪造真实资金流。",
+    "东财个股 fflow/daykline：push2.eastmoney.com 仅返回最新 1 行（lmt=30 仍 1 行），push2his.eastmoney.com 返回完整 30/60 行历史；因此个股资金流 provider 改为优先 push2his、失败时才回退 push2 最新 1 行；S2-004 个股资金流（今日/3/5/10 日）现可展示真实数据。",
+    "新浪板块资金流 ssl_bkzj_bk 可用（行业/概念等），提供的是板块净流入 netamount / 净流入率 ratioamount（全部单口径）而非东财“主力=超大单+大单”个股口径，且主体是板块不是个股；本轮不接入为个股资金流排行备用源，避免口径混淆。",
+    "新浪个股历史 ssl_qsfx_zjlrqs 只有 netamount、r0_net 等字段，无 r1–r3 分档；ssi_ssfx_flzjtj 仅当日日内分档。二者均无法还原东财五档与多日窗口，不接入个股资金流面板。",
+    "同花顺 ggzjl 返回 401（反爬/JS 校验），不自动抓取。",
+    "后续如东财 clist 恢复或发现口径透明且字段齐全的第三源，先在此探针脚本中记录字段/延迟/稳定性，再接入并同步口径词典、测试与 UI 标注；S1-018/S1-010 维持部分完成。"
+  ]
+}

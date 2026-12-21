@@ -67,8 +67,17 @@ export interface MarketStatus {
   phase: string;
   label: string;
   is_trading: boolean;
+  is_trade_day?: boolean;
   trade_date: string;
   server_time: string;
+  calendar?: {
+    source: string;
+    start_date: string;
+    end_date: string;
+    covered: boolean;
+    is_trade_day: boolean;
+    note: string;
+  };
 }
 
 export interface Provenance {
@@ -552,10 +561,64 @@ export interface MoversResponse extends Provenance {
 
 export interface MoneyFlowResponse extends Provenance {
   period: string;
+  period_label?: string;
+  pct_label?: string;
   limit: number;
   inflow: EquityMover[];
   outflow: EquityMover[];
   trade_date: string;
+}
+
+export interface PerformanceRouteStat {
+  method: string;
+  route: string;
+  count: number;
+  error_count: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  max_ms: number | null;
+  avg_ms: number | null;
+  last_ms: number | null;
+  last_status: number;
+  last_at: string;
+}
+
+export interface PerformanceRequestsSummary {
+  count: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  max_ms: number | null;
+  avg_ms: number | null;
+  total_requests: number;
+  error_requests: number;
+  samples_kept: number;
+  sample_capacity: number;
+}
+
+export interface PerformanceSnapshot {
+  format: string;
+  version: number;
+  generated_at: string;
+  app: { name: string; version: string };
+  runtime: {
+    python: string;
+    platform: string;
+    process_uptime_seconds: number;
+    metrics_uptime_seconds?: number;
+    boot_seconds: number | null;
+    boot_basis?: string | null;
+    metrics_started_at: string;
+    process_started_at?: string;
+    sample_capacity: number;
+  };
+  requests: {
+    overall: PerformanceRequestsSummary;
+    routes: PerformanceRouteStat[];
+    routes_total: number;
+  };
+  notes: string[];
 }
 
 export interface NewsItem extends ImportanceFields {
@@ -679,8 +742,11 @@ export interface MarketOverview {
 }
 
 export interface FundMetrics {
-  return_1y: number;
-  return_3y_annualized: number;
+  return_1m: number | null;
+  return_3m: number | null;
+  return_6m: number | null;
+  return_1y: number | null;
+  return_3y_annualized: number | null;
   annualized_vol: number;
   max_drawdown: number;
   sharpe: number | null;
@@ -690,6 +756,7 @@ export interface FundMetrics {
 export interface FundNavPoint {
   date: string;
   nav: number;
+  unit_nav?: number | null;
 }
 
 export interface FundItem {
@@ -699,13 +766,26 @@ export interface FundItem {
   category: string;
   company: string;
   fee_rate: number;
+  custody_fee: number | null;
+  sales_service_fee: number | null;
+  fee_source: string;
   benchmark: string;
   risk: string;
   description: string;
-  rating: number;
-  aum: number;
+  rating: number | null;
+  rating_note: string;
+  aum: number | null;
+  aum_date: string | null;
+  managers: string[];
   source: string;
+  source_label: string;
   is_demo: boolean;
+  stale: boolean;
+  data_note: string | null;
+  nav_date: string | null;
+  latest_nav: number | null;
+  latest_cumulative_nav: number | null;
+  nav_basis: string;
   metrics: FundMetrics;
   nav_series: FundNavPoint[];
 }
@@ -715,6 +795,7 @@ export interface FundsOverview {
   categories: string[];
   summary: {
     count: number;
+    sample_count: number;
     avg_return_1y: number;
     avg_fee_rate: number;
     avg_rating: number;
@@ -722,7 +803,299 @@ export interface FundsOverview {
   source: string;
   source_label: string;
   is_demo: boolean;
+  mixed: boolean;
+  real_count: number;
+  demo_count: number;
+  stale_count: number;
+  data_as_of: string | null;
   updated_at: string;
+  disclaimer: string;
+}
+
+export interface EtfProfileInfo {
+  full_name: string | null;
+  short_name: string | null;
+  fund_type: string | null;
+  issue_date: string | null;
+  inception_date: string | null;
+  inception_scale: string | null;
+  aum: number | null;
+  aum_date: string | null;
+  shares: number | null;
+  shares_date: string | null;
+  company: string | null;
+  custodian: string | null;
+  managers: string[];
+  dividend: string | null;
+  tracking_target: string | null;
+  benchmark: string | null;
+  objective: string | null;
+  index_symbol: string | null;
+  index_name: string | null;
+}
+
+export interface EtfFees {
+  management_fee: number | null;
+  custody_fee: number | null;
+  sales_service_fee: number | null;
+  subscription_fee_max: number | null;
+  redemption_fee_max: number | null;
+  source: string | null;
+  source_label: string | null;
+  note: string;
+}
+
+export interface EtfPremium {
+  price: number | null;
+  iopv: number | null;
+  premium_rate: number | null;
+  latest_nav: number | null;
+  nav_date: string | null;
+  basis: 'iopv' | 'nav' | null;
+  basis_label: string | null;
+  frequency: string | null;
+  as_of: string | null;
+  source: string | null;
+  source_label: string | null;
+  stale: boolean;
+  note: string;
+}
+
+export interface EtfTrackingWindow {
+  key: string;
+  label: string;
+  start: string;
+  end: string;
+  trading_days: number;
+  tracking_error: number | null;
+  tracking_difference: number | null;
+  fund_return: number | null;
+  index_return: number | null;
+  daily_diff_mean: number | null;
+}
+
+export interface EtfTracking {
+  available: boolean;
+  index_symbol: string | null;
+  index_name: string | null;
+  target: string | null;
+  windows: EtfTrackingWindow[];
+  reason: string | null;
+  method: string;
+  caveats: string[];
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  stale: boolean;
+}
+
+export interface EtfHoldingItem {
+  rank: number;
+  code: string | null;
+  name: string;
+  weight_pct: number | null;
+  shares_wan: number | null;
+  market_value_wan: number | null;
+}
+
+export interface EtfHoldings {
+  kind: string | null;
+  report_date: string | null;
+  period_label: string | null;
+  items: EtfHoldingItem[];
+  top10_weight_pct: number | null;
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  note: string;
+}
+
+export interface EtfProfileResponse {
+  symbol: string;
+  code: string;
+  name: string;
+  exchange: string | null;
+  asset_class: string | null;
+  source: string;
+  source_label: string;
+  is_demo: boolean;
+  stale: boolean;
+  data_note: string | null;
+  notes: string[];
+  updated_at: string;
+  trade_date: string;
+  profile: EtfProfileInfo;
+  fees: EtfFees;
+  premium: EtfPremium;
+  tracking: EtfTracking;
+  holdings: EtfHoldings;
+  caveats: string[];
+  disclaimer: string;
+}
+
+export interface FundResearchSummary {
+  symbol: string;
+  code: string;
+  name: string;
+  category: string;
+  company: string | null;
+  benchmark: string | null;
+  risk: string | null;
+  description: string | null;
+  managers: string[];
+  aum: number | null;
+  aum_date: string | null;
+  fee_rate: number | null;
+  custody_fee: number | null;
+  sales_service_fee: number | null;
+  rating: number | null;
+  rating_note: string;
+  is_demo: boolean;
+  stale: boolean;
+  data_note: string | null;
+  nav_date: string | null;
+  latest_nav: number | null;
+  latest_cumulative_nav: number | null;
+  return_1m: number | null;
+  return_3m: number | null;
+  return_6m: number | null;
+  return_1y: number | null;
+  return_3y_annualized: number | null;
+  annualized_vol: number | null;
+  max_drawdown: number | null;
+  sharpe: number | null;
+  calmar: number | null;
+}
+
+export interface FundRiskStats {
+  return_3y_annualized: number | null;
+  annualized_vol: number | null;
+  sharpe: number | null;
+  sortino: number | null;
+  max_drawdown: number | null;
+  calmar: number | null;
+  positive_day_ratio: number | null;
+  best_day: number | null;
+  worst_day: number | null;
+  trading_days: number;
+  start: string | null;
+  end: string | null;
+  risk_free_rate: number;
+  basis: string;
+  is_demo: boolean;
+  stale: boolean;
+}
+
+export interface FundRatingExplanation {
+  rating: number | null;
+  rating_note: string;
+  not_official: boolean;
+  method: string;
+  sample_rank: number | null;
+  sample_size: number;
+  sample_percentile: number | null;
+  peer_group: string;
+  peer_rank: number | null;
+  peer_total: number | null;
+  explanation: string;
+  missing_for_official: string[];
+}
+
+export interface FundStyleBoxHolding {
+  code: string | null;
+  name: string;
+  weight_pct: number | null;
+  symbol: string | null;
+  market_cap_yi: number | null;
+  pe: number | null;
+  pb: number | null;
+  matched: boolean;
+}
+
+export interface FundStyleBox {
+  available: boolean;
+  size: string | null;
+  style: string | null;
+  size_key: 'large' | 'mid' | 'small' | null;
+  style_key: 'value' | 'blend' | 'growth' | null;
+  metrics: {
+    top10_weight_pct?: number;
+    matched_holdings?: number;
+    matched_weight_pct?: number;
+    weighted_median_market_cap_yi?: number | null;
+    weighted_median_pe?: number | null;
+    weighted_median_pb?: number | null;
+  };
+  holdings_preview: FundStyleBoxHolding[];
+  report_date: string | null;
+  fund_type: string | null;
+  method: string;
+  thresholds: Record<string, number>;
+  caveats: string[];
+  not_official: boolean;
+  is_demo: boolean;
+  stale: boolean;
+  reason: string | null;
+}
+
+export interface FundPeerRank {
+  rank: number;
+  total: number;
+}
+
+export interface FundPeerRow {
+  symbol: string;
+  code: string;
+  name: string;
+  is_demo: boolean;
+  stale: boolean;
+  managers: string[];
+  aum: number | null;
+  aum_date: string | null;
+  fee_rate: number | null;
+  custody_fee: number | null;
+  sales_service_fee: number | null;
+  rating: number | null;
+  rating_note: string;
+  return_1m: number | null;
+  return_3m: number | null;
+  return_6m: number | null;
+  return_1y: number | null;
+  return_3y_annualized: number | null;
+  annualized_vol: number | null;
+  max_drawdown: number | null;
+  sharpe: number | null;
+  calmar: number | null;
+  selected: boolean;
+  ranks: Record<string, FundPeerRank>;
+}
+
+export interface FundPeers {
+  group: string;
+  label: string;
+  size: number;
+  rows: FundPeerRow[];
+  note: string;
+}
+
+export interface FundResearchResponse {
+  symbol: string;
+  code: string;
+  name: string;
+  category: string;
+  source: string;
+  source_label: string;
+  is_demo: boolean;
+  stale: boolean;
+  data_as_of: string | null;
+  updated_at: string;
+  fund: FundResearchSummary;
+  risk_stats: FundRiskStats;
+  rating_explanation: FundRatingExplanation;
+  style_box: FundStyleBox;
+  peers: FundPeers;
+  data_notes: string[];
+  caveats: string[];
   disclaimer: string;
 }
 
@@ -1800,6 +2173,19 @@ export interface SystemStatus {
   };
   docs_count: number;
   watchlist_count: number;
+  trading_calendar?: {
+    available: boolean;
+    source: string;
+    start_date: string;
+    end_date: string;
+    last_trade_date: string;
+    fetched_at: string;
+    status?: string;
+    days_remaining?: number | null;
+    refresh_needed?: boolean;
+    warning?: string | null;
+    refresh_command?: string;
+  };
   source_policy: string;
   read_only: boolean;
   updated_at: string;
@@ -2374,4 +2760,69 @@ export interface BackupImportResponse {
   warnings: string[];
   counts: Record<string, number>;
   note: string;
+}
+
+export interface DiagnosticsEvent {
+  time: string;
+  level: string;
+  category: string;
+  message: string;
+  detail?: string;
+}
+
+export interface DiagnosticsBundle {
+  format: 'tradegame-diagnostics' | string;
+  version: number;
+  generated_at: string;
+  app: { name: string; version: string };
+  system: {
+    runtime?: Record<string, unknown>;
+    providers: Array<{
+      name: string;
+      label: string;
+      state: string;
+      last_error: string | null;
+      success_count: number;
+      error_count: number;
+    }>;
+    cache?: { files?: number; size_mb?: number; latest_updated?: string };
+    [key: string]: unknown;
+  };
+  data: {
+    data_dir: string;
+    cache: Record<string, unknown>;
+    watchlist_count: number | null;
+    alerts_rules: number | null;
+    alert_log_total: number | null;
+    journal_total: number | null;
+    learning_counts: Record<string, number>;
+    screener_pool: number | null;
+    screener_presets: number | null;
+    directories: Record<
+      string,
+      { dir?: string; files?: number; size_bytes?: number; [key: string]: unknown }
+    >;
+    tracked_dirs_total_bytes: number;
+    logs_events: number;
+  };
+  recent_events: DiagnosticsEvent[];
+  privacy_note: string;
+  read_only: boolean;
+}
+
+export interface DiagnosticsExportResponse {
+  ok: boolean;
+  filename: string;
+  format: string;
+  content_type: string;
+  generated_at: string;
+  size_bytes: number;
+  content: string;
+  summary: {
+    providers: number;
+    events: number;
+    daily_files: number;
+    experiments: number;
+  };
+  privacy_note: string;
 }

@@ -359,7 +359,7 @@ class DailyReviewService:
         status = "partial" if failed or mixed else "ok"
         note_parts = [
             "板块主力净流入为按成交单笔金额分档的估算指标，不代表真实机构资金账户。",
-            "行业板块优先东财 clist（限流时回退新浪财经备用源）；概念/地区板块无备用源时回退明确标注的演示数据；各列表来源逐项标注。",
+            "行业 / 概念 / 地区板块优先东财 clist，限流时都回退新浪财经备用源（不提供主力净流入，显示 —）；均失败时回退明确标注的演示数据；各列表来源逐项标注。",
         ]
         if failed:
             note_parts.append("不可用：" + "；".join(failed))
