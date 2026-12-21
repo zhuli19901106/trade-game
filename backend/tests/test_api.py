@@ -454,6 +454,35 @@ def test_funds_overview(client):
     assert fund["metrics"]["max_drawdown"] <= 0
 
 
+def test_fund_research_endpoint(client):
+    response = client.get("/api/funds/110022/research")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["code"] == "110022" and body["is_demo"] is True
+    assert body["source"] == "demo"
+    assert body["fund"]["is_demo"] is True and isinstance(body["fund"]["managers"], list)
+    assert body["risk_stats"]["is_demo"] is True
+    assert body["risk_stats"]["return_3y_annualized"] is not None
+    assert body["rating_explanation"]["not_official"] is True
+    assert "演示" in body["rating_explanation"]["explanation"]
+    assert body["style_box"]["is_demo"] is True
+    assert body["style_box"]["available"] is True
+    assert body["style_box"]["size_key"] in {"large", "mid", "small"}
+    assert body["style_box"]["style_key"] in {"value", "blend", "growth"}
+    assert body["peers"]["group"] == "主动权益" and body["peers"]["size"] == 4
+    assert any(row["selected"] for row in body["peers"]["rows"])
+    assert len(body["caveats"]) >= 4
+
+    gold = client.get("/api/funds/000216/research")
+    assert gold.status_code == 200
+    gold_body = gold.json()
+    assert gold_body["style_box"]["available"] is False
+    assert "不适用" in gold_body["style_box"]["reason"]
+
+    missing = client.get("/api/funds/999999/research")
+    assert missing.status_code == 404
+
+
 def test_etf_profile_endpoint(client):
     response = client.get("/api/instruments/sh.510300/etf")
     assert response.status_code == 200

@@ -48,6 +48,7 @@ from .diagnostics import EventLog, build_bundle, export_diagnostics
 from .fund_data import EastmoneyFundProvider
 from .etf_data import EastmoneyEtfProvider
 from .etf_service import EtfService
+from .fund_research import FundResearchService
 from .performance import RequestMetrics, build_performance_snapshot
 from .trading_calendar import calendar_meta
 from .research.dataset import ResearchDatasetService
@@ -1073,6 +1074,65 @@ class FundService:
             demo["data_note"] = f"真实净值获取失败，已回退演示数据（{(error or '未知原因')[:160]}）"
             funds.append(demo)
         return self._finalize_overview(funds)
+
+    def research_series(self, code: str) -> dict[str, Any]:
+        """Daily cumulative NAV for on-demand fund deep research (S5-003)."""
+        raw = get_raw_fund(f"fund.{code}")
+        if raw is None:
+            raise NotFoundError(f"未找到基金：{code}")
+        today = _today()
+
+        def demo_payload() -> dict[str, Any]:
+            seed = zlib.crc32(raw["symbol"].encode("utf-8")) & 0xFFFFFFFF
+            rng = np.random.default_rng(seed)
+            n_days = 252 * 3
+            index = pd.bdate_range(end=pd.Timestamp(today), periods=n_days)
+            t = np.arange(n_days, dtype=np.float64)
+            vol = float(raw.get("_demo_vol", 0.24))
+            drift = float(raw.get("_demo_drift", 0.055))
+            daily_vol = vol / math.sqrt(252.0)
+            cycle = 0.07 * np.sin(2 * np.pi * t / (252.0 * 2.4) + (seed % 360) / 57.2958)
+            log_ret = (
+                (drift + cycle) / 252.0
+                - 0.5 * daily_vol**2
+                + rng.normal(0.0, daily_vol, n_days)
+            )
+            nav = np.exp(np.cumsum(log_ret))
+            cumulative = {
+                timestamp.strftime("%Y-%m-%d"): round(float(value), 6)
+                for timestamp, value in zip(index, nav)
+            }
+            return {
+                "code": code,
+                "cumulative_nav": cumulative,
+                "is_demo": True,
+                "stale": False,
+            }
+
+        force_demo = bool(self.settings is not None and self.settings.force_demo)
+        if force_demo:
+            return demo_payload()
+        if self.registry is not None and not self.registry.available("eastmoney_fund"):
+            with self._cache_lock:
+                cached = self._cache.get(code)
+            if cached is not None:
+                return {
+                    "code": code,
+                    "cumulative_nav": cached[1].get("cumulative_nav") or {},
+                    "is_demo": False,
+                    "stale": True,
+                }
+            return demo_payload()
+        try:
+            dataset, stale = self._dataset_for(code, True)
+            return {
+                "code": code,
+                "cumulative_nav": dataset.get("cumulative_nav") or {},
+                "is_demo": False,
+                "stale": bool(stale),
+            }
+        except Exception:  # noqa: BLE001 - research falls back to deterministic demo series
+            return demo_payload()
 
 
 # ---------------------------------------------------------------------------
@@ -2323,6 +2383,13 @@ class AppServices:
         self.etf_provider = EastmoneyEtfProvider()
         self.etfs = EtfService(
             settings, self.registry, self.etf_provider, self.situation.tencent
+        )
+        self.fund_research = FundResearchService(
+            settings,
+            self.registry,
+            self.funds,
+            self.etf_provider,
+            self.situation.tencent,
         )
         self.lab = LabService(self.kline)
         self.research_datasets = ResearchDatasetService(settings, self.baostock)

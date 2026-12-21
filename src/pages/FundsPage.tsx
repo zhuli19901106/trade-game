@@ -10,6 +10,7 @@ import { EChart } from '../components/EChart';
 import { SourceBadge } from '../components/SourceBadge';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { GlossaryLink } from '../components/GlossaryLink';
+import { FundResearchPanel } from '../components/fund/FundResearchPanel';
 import { activateOnKey } from '../lib/a11y';
 import {
   fmtNumber,
@@ -484,6 +485,8 @@ export function FundsPage() {
         </section>
       )}
 
+      {selected && <FundResearchPanel key={selected.code} code={selected.code} />}
+
       <section className="panel roadmap-panel">
         <div className="panel-header">
           <div className="panel-title">基金模块进展与后续方向</div>
@@ -494,12 +497,16 @@ export function FundsPage() {
             <span>S5-001：接入场外基金真实净值/累计净值、阶段收益、回撤、波动与夏普比率；每只基金独立缓存，失败时依次回退缓存或明确标注的演示数据。</span>
           </div>
           <div className="roadmap-item">
-            <span className="badge badge-muted">下一步</span>
-            <span>S5-002：把 ETF 的折溢价、跟踪误差、费率与成分股纳入同一张对比表。</span>
+            <span className="badge badge-live">已完成</span>
+            <span>S5-002：沪深 ETF 资料页（行情页「ETF 资料」）接入折溢价/IOPV、跟踪指数与 1y/3y 跟踪误差、管理/托管费与季报前十大股票/债券持仓；债券/黄金/QDII 明确显示未计算原因。</span>
           </div>
           <div className="roadmap-item">
-            <span className="badge badge-muted">后续</span>
-            <span>S5-003：研究基金评级方法、基金经理变更与规模/费率对长期结果的影响（学习中心同步方法论）。衍生品专题仍按 2026-12-20 决定暂缓。</span>
+            <span className="badge badge-live">已完成</span>
+            <span>S5-003：基金深度研究（本页下方）——风险调整收益（含索提诺/正收益日占比）、教学星级解释、简化风格箱（前十大持仓市值/PE/PB 代理，方法演示、非晨星官方）与同类组经理/规模/费率对比。</span>
+          </div>
+          <div className="roadmap-item">
+            <span className="badge badge-muted">暂缓</span>
+            <span>衍生品专题仍按 2026-12-20 决定暂缓；Electron 安装包与自动更新按用户意见不急。</span>
           </div>
         </div>
       </section>

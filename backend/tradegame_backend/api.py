@@ -290,6 +290,11 @@ async def funds_overview(request: Request) -> dict:
     return await asyncio.to_thread(_services(request).funds.overview)
 
 
+@router.get("/funds/{code}/research")
+async def fund_research(request: Request, code: str) -> dict:
+    return await asyncio.to_thread(_services(request).fund_research.research, code)
+
+
 @router.post("/lab/compare")
 async def lab_compare(request: Request, payload: LabCompareRequest) -> dict:
     return await asyncio.to_thread(

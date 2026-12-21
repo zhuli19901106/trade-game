@@ -9185,3 +9185,144 @@ tr.clickable-row:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Fund deep research panel (S5-003)                                  */
+/* ------------------------------------------------------------------ */
+
+.fund-research-panel {
+  margin-top: 16px;
+}
+
+.fund-research-panel .tape-head {
+  margin-bottom: 8px;
+}
+
+.fund-research-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.fund-research-section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.fund-research-section .sub-panel-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.fund-research-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.research-mini-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.research-mini-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.research-mini-card span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.research-mini-card strong {
+  font-size: 17px;
+  color: var(--text);
+}
+
+.research-mini-card small {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  line-height: 1.45;
+}
+
+.stat-table-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11.5px;
+  margin-top: 6px;
+  color: var(--text);
+}
+
+.style-box-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.style-matrix {
+  display: grid;
+  grid-template-columns: 70px repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.style-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 6px 4px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 42, 0.35);
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.style-cell.style-head {
+  color: var(--text-muted);
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.style-cell.active {
+  color: #0b1220;
+  font-weight: 700;
+  background: #38bdf8;
+  border-color: #7dd3fc;
+}
+
+.style-box-conclusion {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.fund-peers-table td,
+.style-holdings-table td {
+  white-space: nowrap;
+}
+
+.fund-research-caveats {
+  margin-top: 14px;
+}
+
+@media (max-width: 1100px) {
+  .fund-research-two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

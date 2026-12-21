@@ -933,6 +933,172 @@ export interface EtfProfileResponse {
   disclaimer: string;
 }
 
+export interface FundResearchSummary {
+  symbol: string;
+  code: string;
+  name: string;
+  category: string;
+  company: string | null;
+  benchmark: string | null;
+  risk: string | null;
+  description: string | null;
+  managers: string[];
+  aum: number | null;
+  aum_date: string | null;
+  fee_rate: number | null;
+  custody_fee: number | null;
+  sales_service_fee: number | null;
+  rating: number | null;
+  rating_note: string;
+  is_demo: boolean;
+  stale: boolean;
+  data_note: string | null;
+  nav_date: string | null;
+  latest_nav: number | null;
+  latest_cumulative_nav: number | null;
+  return_1m: number | null;
+  return_3m: number | null;
+  return_6m: number | null;
+  return_1y: number | null;
+  return_3y_annualized: number | null;
+  annualized_vol: number | null;
+  max_drawdown: number | null;
+  sharpe: number | null;
+  calmar: number | null;
+}
+
+export interface FundRiskStats {
+  return_3y_annualized: number | null;
+  annualized_vol: number | null;
+  sharpe: number | null;
+  sortino: number | null;
+  max_drawdown: number | null;
+  calmar: number | null;
+  positive_day_ratio: number | null;
+  best_day: number | null;
+  worst_day: number | null;
+  trading_days: number;
+  start: string | null;
+  end: string | null;
+  risk_free_rate: number;
+  basis: string;
+  is_demo: boolean;
+  stale: boolean;
+}
+
+export interface FundRatingExplanation {
+  rating: number | null;
+  rating_note: string;
+  not_official: boolean;
+  method: string;
+  sample_rank: number | null;
+  sample_size: number;
+  sample_percentile: number | null;
+  peer_group: string;
+  peer_rank: number | null;
+  peer_total: number | null;
+  explanation: string;
+  missing_for_official: string[];
+}
+
+export interface FundStyleBoxHolding {
+  code: string | null;
+  name: string;
+  weight_pct: number | null;
+  symbol: string | null;
+  market_cap_yi: number | null;
+  pe: number | null;
+  pb: number | null;
+  matched: boolean;
+}
+
+export interface FundStyleBox {
+  available: boolean;
+  size: string | null;
+  style: string | null;
+  size_key: 'large' | 'mid' | 'small' | null;
+  style_key: 'value' | 'blend' | 'growth' | null;
+  metrics: {
+    top10_weight_pct?: number;
+    matched_holdings?: number;
+    matched_weight_pct?: number;
+    weighted_median_market_cap_yi?: number | null;
+    weighted_median_pe?: number | null;
+    weighted_median_pb?: number | null;
+  };
+  holdings_preview: FundStyleBoxHolding[];
+  report_date: string | null;
+  fund_type: string | null;
+  method: string;
+  thresholds: Record<string, number>;
+  caveats: string[];
+  not_official: boolean;
+  is_demo: boolean;
+  stale: boolean;
+  reason: string | null;
+}
+
+export interface FundPeerRank {
+  rank: number;
+  total: number;
+}
+
+export interface FundPeerRow {
+  symbol: string;
+  code: string;
+  name: string;
+  is_demo: boolean;
+  stale: boolean;
+  managers: string[];
+  aum: number | null;
+  aum_date: string | null;
+  fee_rate: number | null;
+  custody_fee: number | null;
+  sales_service_fee: number | null;
+  rating: number | null;
+  rating_note: string;
+  return_1m: number | null;
+  return_3m: number | null;
+  return_6m: number | null;
+  return_1y: number | null;
+  return_3y_annualized: number | null;
+  annualized_vol: number | null;
+  max_drawdown: number | null;
+  sharpe: number | null;
+  calmar: number | null;
+  selected: boolean;
+  ranks: Record<string, FundPeerRank>;
+}
+
+export interface FundPeers {
+  group: string;
+  label: string;
+  size: number;
+  rows: FundPeerRow[];
+  note: string;
+}
+
+export interface FundResearchResponse {
+  symbol: string;
+  code: string;
+  name: string;
+  category: string;
+  source: string;
+  source_label: string;
+  is_demo: boolean;
+  stale: boolean;
+  data_as_of: string | null;
+  updated_at: string;
+  fund: FundResearchSummary;
+  risk_stats: FundRiskStats;
+  rating_explanation: FundRatingExplanation;
+  style_box: FundStyleBox;
+  peers: FundPeers;
+  data_notes: string[];
+  caveats: string[];
+  disclaimer: string;
+}
+
 export interface LabMetric {
   symbol: string;
   name: string;
