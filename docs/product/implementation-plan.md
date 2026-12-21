@@ -153,6 +153,12 @@
 
 ## 5. 交付进展记录
 
+### 2026-12-21 · S1-021 视觉与密度基础核查（部分完成，等待用户反馈）
+
+- **已有基础（D-059）**：舒适/紧凑密度、▲▼ 方向符号、对比度提升（关键色 ≥4.5:1）、全局焦点环与减少动效，设置页「无障碍与显示」可调。
+- **本次布局核查（Electron CDP）**：在 1440×900 与 1920×1080 下检查 `#/`、`#/settings`、`#/market/sh.600519?tab=fundflow`、`#/daily`、`#/learn`：`bodyScrollW == window.innerWidth`、`.content` 无横向溢出、无元素越界（最大 right ≤ innerWidth）；设置页多面板与真实资金流页面正常。
+- **待用户反馈**：首屏信息层级、字号/配色主观观感、板块备用源列展示、是否统一其余面板骨架屏；未做主观大改，避免无反馈时引入回归。
+
 ### 2026-12-21 · 资金流备用源探测与个股资金流历史端点修正（S1-018 / S1-010 / S2-004，D-062）
 
 - **探针**：新增 `backend/tradegame_backend/fund_flow_probe.py` + `scripts/probe_fund_flow_sources.py`（手动只读 `--out`）+ `backend/tests/test_fund_flow_probe.py` 2 项；生成 `docs/research/fund-flow-probe-2026-12-21.json|md`：东财 clist/ulist 仍 `RemoteDisconnected`；东财 `push2.eastmoney.com` fflow 返回 1 行、`push2his.eastmoney.com` fflow lmt=30/60 返回完整 30/60 行；新浪板块资金流 `ssl_bkzj_bk` 可用但为板块净流入（全部单口径，不接个股排行）；新浪个股历史缺 r1–r3 分档、当日接口仅日内分档；同花顺 `ggzjl` 返回 401。
