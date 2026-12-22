@@ -848,6 +848,130 @@ class FundService:
         )
         os.replace(tmp, path)
 
+    def export_my_funds_data(self) -> list[dict[str, Any]]:
+        """Public fields of local "my funds" for backup export (S4-008 v2)."""
+        return [
+            {
+                "code": entry["code"],
+                "name": entry["name"],
+                "category": entry.get("category") or "其他",
+                "company": entry.get("company") or "",
+                "fund_type": entry.get("fund_type") or "",
+                "benchmark": entry.get("benchmark") or "",
+                "fee_rate": entry.get("fee_rate"),
+                "risk": entry.get("risk") or map_fund_risk(entry.get("category") or "其他"),
+                "managers": list(entry.get("managers") or []),
+                "added_at": entry.get("added_at"),
+            }
+            for entry in self._read_my_entries()
+        ]
+
+    def import_my_funds_data(self, payload: Any, mode: str = "merge") -> dict[str, Any]:
+        """Validate and import backup fund entries without any network access."""
+        existing = self._read_my_entries()
+        raw_items = payload.get("items") if isinstance(payload, dict) else None
+        if not isinstance(raw_items, list):
+            return {
+                "imported": 0,
+                "total": len(existing),
+                "skipped": [{"item": "funds", "reason": "结构无效（items 需为数组）"}],
+            }
+        skipped: list[dict[str, str]] = []
+        valid: list[dict[str, Any]] = []
+        seen_valid: set[str] = set()
+        for index, item in enumerate(raw_items[:100]):
+            label = f"fund#{index + 1}"
+            if not isinstance(item, dict):
+                skipped.append({"item": label, "reason": "基金条目需为对象"})
+                continue
+            code = str(item.get("code") or "").strip()
+            if not re.fullmatch(r"\d{6}", code):
+                skipped.append({"item": label, "reason": "基金代码应为 6 位数字"})
+                continue
+            label = code
+            if code in seen_valid:
+                skipped.append({"item": label, "reason": "同一备份中存在重复代码"})
+                continue
+            name = str(item.get("name") or "").strip()[:80]
+            if not name:
+                skipped.append({"item": label, "reason": "缺少基金名称"})
+                continue
+            if is_etf_fund_name(name):
+                skipped.append({"item": label, "reason": "场内 ETF 不加入我的基金"})
+                continue
+            if get_raw_fund(f"fund.{code}") is not None:
+                skipped.append({"item": label, "reason": "已在本地样本中，无需加入我的基金"})
+                continue
+            category = str(item.get("category") or "其他").strip() or "其他"
+            fees = item.get("fee_rate")
+            fee_rate = (
+                round(float(fees), 6)
+                if isinstance(fees, (int, float)) and not isinstance(fees, bool)
+                else None
+            )
+            managers_raw = item.get("managers")
+            managers: list[str] = []
+            if isinstance(managers_raw, list):
+                for manager in managers_raw:
+                    text = str(manager).strip()[:40]
+                    if text and text not in managers:
+                        managers.append(text)
+                managers = managers[:8]
+            added_at_raw = item.get("added_at")
+            added_at = (
+                added_at_raw
+                if isinstance(added_at_raw, str) and len(added_at_raw) <= 40
+                else None
+            )
+            seen_valid.add(code)
+            valid.append(
+                {
+                    "code": code,
+                    "name": name,
+                    "category": category,
+                    "company": str(item.get("company") or "").strip()[:80],
+                    "fund_type": str(item.get("fund_type") or "").strip()[:80],
+                    "benchmark": str(item.get("benchmark") or "").strip()[:120],
+                    "fee_rate": fee_rate,
+                    "risk": str(item.get("risk") or map_fund_risk(category)).strip()[:20],
+                    "managers": managers,
+                    "added_at": added_at,
+                }
+            )
+
+        if mode == "replace":
+            if raw_items and not valid:
+                return {
+                    "imported": 0,
+                    "total": len(existing),
+                    "skipped": skipped + [{"item": "funds", "reason": "替换列表全部无效，已保留原「我的基金」"}],
+                    "preserved": True,
+                }
+            final = valid[:30]
+            for item in valid[30:]:
+                skipped.append({"item": item["code"], "reason": "超过 30 只上限"})
+            with self._my_lock:
+                self._write_my_entries(final)
+            return {"imported": len(final), "total": len(final), "skipped": skipped}
+
+        merged = list(existing)
+        existing_codes = {entry["code"] for entry in merged}
+        imported = 0
+        for entry in valid:
+            if entry["code"] in existing_codes:
+                skipped.append({"item": entry["code"], "reason": "已存在于我的基金（merge 不覆盖）"})
+                continue
+            if len(merged) >= 30:
+                skipped.append({"item": entry["code"], "reason": "超过 30 只上限"})
+                continue
+            merged.append(entry)
+            existing_codes.add(entry["code"])
+            imported += 1
+        if imported:
+            with self._my_lock:
+                self._write_my_entries(merged)
+        return {"imported": imported, "total": len(merged), "skipped": skipped}
+
     @staticmethod
     def _entry_to_raw(entry: dict[str, Any]) -> dict[str, Any]:
         code = entry["code"]
@@ -2869,6 +2993,7 @@ class AppServices:
             self.journal,
             self.learning,
             self.experiments,
+            self.funds,
         )
 
     def diagnostics_bundle(self, limit: int = 100) -> dict[str, Any]:

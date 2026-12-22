@@ -1141,12 +1141,13 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     category: '数据与合规',
     short: '设置页「数据备份与恢复」：导出一个版本化 JSON 备份并在需要时以 merge（合并）或 replace（覆盖）方式导入；只读写本机文件，不上传、不包含真实账户/资金信息。',
     detail: [
-      '导出 `GET /api/daily/backup/export?include_experiments=false` → `{filename, content, counts, includes, size_bytes, exported_at, ...}`；备份 JSON `format=tradegame-backup`, `version=1`，包含 `watchlist`（自选与分组/备注/标签）、`alerts`（规则与 `desktop_notify` 设置）、`screener`（手动关注池与筛选方案）、`reviews`（已保存每日复盘 JSON）、`journal`（决策/研究日志条目）、`learning`（学习任务/自测记录/概念与章节已读）；勾选「同时导出实验室档案」时额外包含 `experiments` 记录。',
-      '导入 `POST /api/daily/backup/import` `{mode:"merge"|"replace", backup:{...}}`：先校验 format/version/sections（无效返回 400 且不触碰任何数据）；merge 保留现有数据，追加备份中的新条目，已存在的相同记录（同日期复盘、相同 ID 日志/方案/实验档案）跳过；replace 仅替换备份中出现的分区。',
+      '导出 `GET /api/daily/backup/export?include_experiments=false` → `{filename, content, counts, includes, size_bytes, exported_at, ...}`；备份 JSON `format=tradegame-backup`, `version=2`，包含 `watchlist`（自选与分组/备注/标签）、`alerts`（规则与 `desktop_notify` 设置）、`screener`（手动关注池与筛选方案）、`reviews`（已保存每日复盘 JSON）、`journal`（决策/研究日志条目）、`learning`（学习任务/自测记录/概念与章节已读）、`funds`（本机「我的基金」条目，`items` 数组）；勾选「同时导出实验室档案」时额外包含 `experiments` 记录。旧的 `version=1` 备份仍可导入（没有 `funds` 分区时不影响我的基金）。',
+      '导入 `POST /api/daily/backup/import` `{mode:"merge"|"replace", backup:{...}}`：先校验 format/version（1 或 2）/sections（无效返回 400 且不触碰任何数据）；按 watchlist→alerts→screener→reviews→journal→learning→funds→experiments 处理；merge 保留现有数据，追加备份中的新条目，已存在的相同记录（同日期复盘、相同 ID 日志/方案/实验档案、已在我的基金中的代码）跳过；replace 仅替换备份中出现的分区。',
+      '「我的基金」导入只做本地校验（6 位代码、名称、拒绝场内 ETF、样本基金不重复加入、最多 30 只），不触网；merge 不覆盖已有代码，replace 时若来件非空全部无效则保留原有列表。',
       '非法/无效条目（不存在的自选代码、未知预警类型或作用域失效、超过上限、非法日期、空标题/正文等）进入 `skipped [{section, item, reason}]`，其余有效条目照常导入；若 replace 的某分区全部条目无效，则保留原有该分区并给出提示，避免误清空。',
       '设置页在导入前展示文件名、大小、导出时间、各分区条目数与所选模式，覆盖模式二次确认并提示先备份；导入后展示已处理分区、导入后本机数据计数、警告与跳过明细。悬浮提示与词典链接见 `provenance`。',
     ],
-    source: '后端 `daily/backup.py`（`BackupService`；复用 `daily/learning.py`、`alerts.py`、`screener.py`、`review.py`、`journal.py` 与 `WatchlistService`）；前端 `src/components/settings/BackupPanel.tsx`（设置页 `#/settings`）。',
+    source: '后端 `daily/backup.py`（`BackupService`；复用 `daily/learning.py`、`alerts.py`、`screener.py`、`review.py`、`journal.py`、`FundService` 与 `WatchlistService`）；前端 `src/components/settings/BackupPanel.tsx`（设置页 `#/settings`）。',
     caveats: [
       '仅覆盖学习/研究数据，不包含行情缓存（可重新抓取）、券商账户或真实资金信息——本软件不存在此类数据。',
       'replace 会替换备份中出现的分区并清除其中未被备份收录的条目；导入前请确认核对信息并保留当前备份。',

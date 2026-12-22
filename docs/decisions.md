@@ -842,3 +842,15 @@
   3. 探针报告 `docs/research/etf-tracking-source-probe-2026-12-22.md`；词典 `etf-premium`、教程 03、README、AGENTS 同步覆盖数量/未计算原因；S5-012 状态记为「部分完成（黄金已接入；债券/QDII 保留原因）」。
 - **验证**：`test_etf_real.py` 更新为 5 项通过（真实模式 518880 跟踪可用/来源标签/商品 caveats/2 窗口、缓存不重复请求、demo 黄金模拟跟踪、债券仍不可用）；真实模式临时数据目录实测 518880：`is_demo=false`、source_label「东方财富（黄金现货 Au9999 日线）」、1y（2025-12-23~2026-12-21，241 交易日）跟踪误差 0.0006、跟踪偏离 -0.0051（基金 -20.98% vs 现货 -20.47%）；3y（2023-12-18~2026-12-21，729 日）跟踪误差 0.0014、偏离 -0.0309（+63.49% vs +66.58%）。全量 pytest 待跑、test:ui 6/6；Electron 实测 518880 ETF 资料页显示跟踪表与「黄金现货 Au9999 日线」来源，债券/QDII 仍显示未计算原因。
 - **代价/局限**：黄金 ETF 为商品期货/现货类，NAV 与现货收盘存在时点、现金与费用差异；只扩展 518880 一只样本黄金 ETF；债券/QDII 仍不计算；不构成投资建议。
+
+
+## 2026-12-22 · D-070 收尾：备份 v2 纳入「我的基金」与文档状态对齐
+
+- **背景**：基金模块 2.0（D-066~D-069）完成后做一轮收尾：S5-009 的「我的基金」`data/funds/my_funds.json` 此前未进入设置页备份（文档标注“未纳入备份 v1”）；同时路线图/状态文档仍残留“Phase 5 暂缓”等与已完成基金模块不一致的表述。
+- **决定**：
+  1. **备份格式升级 v2（兼容导入 v1）**：`daily/backup.py` `BACKUP_VERSION=2`、`SUPPORTED_BACKUP_VERSIONS={1,2}`、`KNOWN_SECTIONS` 增 `funds`；导出 `sections.funds={items:[...]}`、`includes` 增 `funds`、`counts.my_funds`；导入先校验 `format=tradegame-backup` 且 `version ∈ {1,2}`，按 watchlist→alerts→screener→reviews→journal→learning→funds→experiments 处理；错误提示改为 v1 或 2；旧 v1 备份（无 funds）仍可导入且不影响我的基金。
+  2. **`FundService` 本机导入导出**：`export_my_funds_data()` 输出 `{code,name,category,company,fund_type,benchmark,fee_rate,risk,managers,added_at}`；`import_my_funds_data(payload, mode)` 只做本地校验不触网：`items` 数组、6 位代码、名称非空 ≤80、`is_etf_fund_name` 拒绝场内 ETF、已在本地样本的代码跳过、同备份重复代码跳过、fee_rate 数字或 None、managers 去重 ≤8、added_at ≤40；merge 保留已有代码、冲突跳过、上限 30；replace 来件非空但全部无效时保留原列表并标 `preserved`（与其他分区一致），否则原子写 `_write_my_entries`；`AppServices` 构造 `BackupService` 时传入 `self.funds`。
+  3. **前端 `BackupPanel`**：分区标签/计数/摘要加「我的基金」，文件校验接受 version 1 或 2，副标题、replace 二次确认、输入提示更新；`types.ts` 不变。
+  4. **文档状态对齐**：`route-design.md` 状态改为基金方向 B 与基金模块 2.0 完成、备份 v2 收尾、S4-004/衍生品仍暂缓；`work-items.md` S4-008/S5-009 与阶段记录更新；`technical-design.md` 3.47 更新并新增 3.66；`README.md`/`AGENTS.md`/教程 00/03/`daily-loop-plan.md`/`fund-module-2-plan.md`/`glossary.ts`（`data-backup`）同步；`SettingsPage` 路线图 M5 说明更新。
+- **验证**：`backend/tests/test_daily_learning_backup.py` 3 项更新并全部通过：seeded 我的基金 1 只；v2 导出含 `funds`/`counts.my_funds=1`；清空后 replace 恢复字段一致（代码/名称/费率/经理/added_at）；merge 保留已有 009265、追加 023456、跳过冲突与场内 ETF 510300/坏代码/非对象；replace 全无效保留原列表；旧 version=1 备份仍可合并导入；全量 pytest **114 passed**；`npm run test:ui` 6/6；`npm run build:ui` 通过；`smoke:electron` 20/20；Electron 设置页导出/导入核对预览确认「我的基金」分区与 v1/v2 提示正常。
+- **局限**：备份不含行情缓存，实验档案仍需勾选；「我的基金」仅备份本机元数据（不含净值序列）；replace 会覆盖删除分区内未出现条目，需二次确认；不构成投资建议。

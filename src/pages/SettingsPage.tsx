@@ -241,7 +241,7 @@ export function SettingsPage() {
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-live">已完成 · 日常闭环 M1–M5</span>
-                  <span>每日复盘草稿、观察池规则与预警中心、条件选股（候选池内）、决策/研究日志（5 条规则型可复盘提示）及 M5：学习中心第一周任务/章节自测自评/概念已读与后台进度保存、设置页本机数据备份导出/导入（merge/replace、核对预览、跳过明细，实验档案可选）。</span>
+                  <span>每日复盘草稿、观察池规则与预警中心、条件选股（候选池内）、决策/研究日志（5 条规则型可复盘提示）及 M5：学习中心第一周任务/章节自测自评/概念已读与后台进度保存、设置页本机数据备份导出/导入（v2 含我的基金，兼容导入 v1；merge/replace、核对预览、跳过明细，实验档案可选）。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-live">已完成 · 基金真实净值</span>

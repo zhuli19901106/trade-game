@@ -1,6 +1,6 @@
 # 日常闭环规划：从「验证观点」到「日常纪律」（Phase 4 设计基线）
 
-> 状态：规划基线（2026-12-20，用户确认方向，按 M1 → M5 依次实施）；**进展：M1 每日复盘草稿、M2 观察池规则与预警中心、M3 条件选股（候选池内 v1）、M4 决策/研究日志与规则型偏差提示、M5 学习任务与进度 + 数据导出与备份已于 2026-12-20 全部上线（D-046 / D-047 / D-048 / D-050 / D-051）；Phase 4 非暂缓项全部完成，S4-004 本地模拟组合与 Phase 5 暂缓**
+> 状态：规划基线（2026-12-20，用户确认方向，按 M1 → M5 依次实施）；**进展：M1 每日复盘草稿、M2 观察池规则与预警中心、M3 条件选股（候选池内 v1）、M4 决策/研究日志与规则型偏差提示、M5 学习任务与进度 + 数据导出与备份已于 2026-12-20 全部上线（D-046 / D-047 / D-048 / D-050 / D-051）；Phase 4 非暂缓项全部完成，S4-004 本地模拟组合暂缓；后续基金方向 B 与基金模块 2.0 已于 2026-12-21/22 完成，备份于 2026-12-22 升级为 v2 加入「我的基金」（D-070）**
 > 关联：`docs/product/route-design.md`（§5 路线图 Phase 4）、`docs/product/work-items.md`（S4-001 ~ S4-008）、`docs/product/implementation-plan.md`、`docs/product/technical-design.md`、`docs/decisions.md`（D-044）
 > 定位：这是 Phase 4 的**唯一主设计依据**。后续每个批次开始前先对照本文件的范围、接口契约与验收标准；实现细节如与本文件有出入，先在 `decisions.md` 记录变更并同步本文件。
 
@@ -204,10 +204,10 @@ data/backup/               # 可选：导出备份文件（用户主动触发）
 - `GET /api/daily/learning/progress` → `{version, updated_at, tasks:[{id, done_at}], quizzes:[{id, answer?, correct?, attempts, last_at}], concepts_read:[glossary_id], chapters_read:[slug], task_ids, counts:{tasks_done, tasks_total, quizzes_recorded, quizzes_correct, concepts_read, chapters_read}, note}`。
 - `PATCH /api/daily/learning/progress`（`tasks/quizzes/concepts_read/chapters_read` 均可选、数组整体替换；未提供字段保持）：任务 ID 仅 `week1-day1`~`week1-day6`，题目 ID 形如 `章节slug#qN`，answer ≤2000、attempts 0–10000、ID `[a-z0-9-]{1,80}` 去重，非法输入 400；本地 `data/daily/learning_progress.json`；`LearningService.export_data/import_data` 供备份使用。前端首次加载合并旧 `localStorage` `tg.learn.progress.v1` 章节已读并移除旧键；与 `#/learn/00-start-here` 第一周 6 个任务、章节底部自测题、概念词典词条互链。
 
-**备份/导出（S4-008，已实现，D-051）**
+**备份/导出（S4-008，已实现，D-051；2026-12-22 升级 v2 纳入「我的基金」，D-070）**
 
-- `GET /api/daily/backup/export?include_experiments=false` → `{ok, filename:"tradegame-backup-YYYYMMDD-HHMMSS.json", format:"json", content_type, exported_at, includes, counts, size_bytes, content, note}`；`content` 为 JSON `{format:"tradegame-backup", version:1, app, app_version, exported_at, disclaimer, sections}`，`sections` 覆盖 `watchlist`（symbols/meta）、`alerts`（settings/rules）、`screener`（pool.symbols/presets）、`reviews`（records）、`journal`（entries）、`learning`（四数组），`include_experiments=true` 时额外包含 `experiments`（records）。
-- `POST /api/daily/backup/import` `{mode:"merge"|"replace", backup:{...}}`：校验 format/version/sections（无效 400 不改文件）；按 watchlist→alerts→screener→reviews→journal→learning→experiments 顺序写入；非法条目进 `skipped:[{section,item,reason}]`，有效条目照常导入；replace 某分区来件非空但全部无效时保留原分区；merge 对同日期复盘/同 ID 日志/方案/实验档案跳过冲突不覆盖；复盘写 JSON+MD；实验档案写 JSON 并重生成/降级写 MD；返回 `{ok, mode, imported_at, backup_exported_at, applied_sections, sections, skipped, warnings, counts, note}`。不包含行情缓存、券商或真实资金信息；不上传。
+- `GET /api/daily/backup/export?include_experiments=false` → `{ok, filename:"tradegame-backup-YYYYMMDD-HHMMSS.json", format:"json", content_type, exported_at, includes, counts, size_bytes, content, note}`；`content` 为 JSON `{format:"tradegame-backup", version:2, app, app_version, exported_at, disclaimer, sections}`，`sections` 覆盖 `watchlist`（symbols/meta）、`alerts`（settings/rules）、`screener`（pool.symbols/presets）、`reviews`（records）、`journal`（entries）、`learning`（四数组），`funds`（`items`：我的基金）；`include_experiments=true` 时额外包含 `experiments`（records）；导入兼容 version=1 或 2。
+- `POST /api/daily/backup/import` `{mode:"merge"|"replace", backup:{...}}`：校验 format/version/sections（无效 400 不改文件）；按 watchlist→alerts→screener→reviews→journal→learning→funds→experiments 顺序写入；非法条目进 `skipped:[{section,item,reason}]`，有效条目照常导入；replace 某分区来件非空但全部无效时保留原分区；merge 对同日期复盘/同 ID 日志/方案/实验档案跳过冲突不覆盖；复盘写 JSON+MD；实验档案写 JSON 并重生成/降级写 MD；返回 `{ok, mode, imported_at, backup_exported_at, applied_sections, sections, skipped, warnings, counts, note}`。不包含行情缓存、券商或真实资金信息；不上传。
 
 ### 5.4 前端信息架构
 
@@ -278,7 +278,7 @@ data/backup/               # 可选：导出备份文件（用户主动触发）
 ### M5 · 学习任务与进度（S4-007）+ 数据导出与备份（S4-008）— P1/P2，体量 S–M（✅ 已完成 2026-12-20，D-051）
 
 - 学习中心接入后端进度：`daily/learning.py`（`data/daily/learning_progress.json`、`GET/PATCH /api/daily/learning/progress`），第一周 6 个任务勾选、章节自测作答/自评记录（解析教程自测题与参考答案）、概念词条与章节已读；旧 localStorage 章节进度自动合并迁移；学习中心总览显示四项进度/计数且不伪造完成，清空需确认。
-- 设置页「数据备份与恢复」：`daily/backup.py`（`GET /api/daily/backup/export` / `POST /api/daily/backup/import`）导出/导入本机 `tradegame-backup` v1 JSON：自选/预警规则与设置/关注池与选股方案/复盘/日志/学习进度，实验档案可选；merge/replace 校验、核对预览、非法项进入 `skipped`、replace 某分区全无效保留原数据、畸形备份 400 不改旧数据；Electron 实测导入导出往返（原备份恢复后计数一致）。
+- 设置页「数据备份与恢复」：`daily/backup.py`（`GET /api/daily/backup/export` / `POST /api/daily/backup/import`）导出/导入本机 `tradegame-backup` v2 JSON：自选/预警规则与设置/关注池与选股方案/复盘/日志/学习进度/我的基金，实验档案可选；兼容导入旧版 v1；merge/replace 校验、核对预览、非法项进入 `skipped`、replace 某分区全无效保留原数据、畸形备份 400 不改旧数据；Electron 实测导入导出往返（原备份恢复后计数一致）。
 - **验收结果**：进度刷新/重启保留（后端 JSON；Electron 与 pytest 验证）；学习中心百分比基于真实分母不伪造；备份导出→修改→replace 恢复逐项一致；merge 保留现有且跳过冲突；pytest **74 passed**、`build:ui` 通过、Electron 0 console error / 0 ≥400（详见 `technical-design.md` 3.47）。
 
 ---
