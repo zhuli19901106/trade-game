@@ -23,7 +23,6 @@ from typing import Any
 
 import pandas as pd
 
-from .catalog import get_raw_fund
 from .errors import NotFoundError, ServiceError
 from .etf_data import EastmoneyEtfProvider
 from .providers import ProviderError, ProviderRegistry, iso_now
@@ -659,7 +658,7 @@ class FundResearchService:
         return data
 
     def research(self, code: str) -> dict[str, Any]:
-        raw = get_raw_fund(f"fund.{code}")
+        raw = self.funds.find_raw_fund(code)
         if raw is None:
             raise NotFoundError(f"未找到基金：{code}")
         overview = self.funds.overview()

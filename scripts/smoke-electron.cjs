@@ -86,9 +86,10 @@ const ROUTES = [
       const active = document.querySelector('.sidebar-nav .nav-item.active')?.textContent.replace(/\\s+/g, ' ').trim() || '';
       const text = document.body.innerText;
       const research = !!document.querySelector('.fund-research-panel');
+      const searchBox = !!document.querySelector('.fund-search-input input');
       return {
-        ok: active.includes('基金') && text.includes('基金对比表') && research && text.includes('简化风格箱') && text.includes('同类对比') && text.includes('教学星级解释'),
-        active, research,
+        ok: active.includes('基金') && text.includes('基金对比表') && research && searchBox && text.includes('简化风格箱') && text.includes('同类对比') && text.includes('教学星级解释'),
+        active, research, searchBox,
       };
     })()`,
   },

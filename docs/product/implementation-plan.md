@@ -155,6 +155,13 @@
 
 ## 5. 交付进展记录
 
+### 2026-12-22 · 任意基金搜索与「我的基金」（S5-009，D-066）
+
+- **后端**：`fund_data.py` 新增 `is_etf_fund_name`/`parse_fund_search_payload`（过滤非基金/空 FundBaseInfo、保留 ETF 标 is_etf、去重）与 `EastmoneyFundProvider.search_funds/fetch_basic_meta`；`services.py` 新增 `map_fund_category/map_fund_risk/_default_demo_params`、`FUND_CATEGORY_ORDER` 增「其他」、`fee_rate` 可空（不补 0）；`FundService` 增加 `data/funds/my_funds.json` 存储（≤30、原子写、容错、去重）、`search_funds`（本地+远程合并/缓存/远程失败仅本地）、`add_my_fund`（6 位校验/幂等/30 上限/ETF 拒绝/force_demo 禁非样本/真实取价与档案）、`remove_my_fund`、`find_raw_fund`、`my_fund_codes`；overview 合并样本+我的基金并输出 `my_fund_codes`/`is_custom`，星级/免责声明动态 N 提示；`FundResearchService`/`research_series` 改用 `find_raw_fund`；API `GET /api/funds/search`、`POST /api/funds/my`、`DELETE /api/funds/my/{code}`（`schemas.FundMyRequest`）。
+- **前端**：新增 `src/components/fund/FundSearchBox.tsx`（防抖搜索/结果徽标/场内 ETF 提示/查看/加入/6 位代码回车加入/来源演示提示）；`FundsPage` 接入搜索框、`pendingSymbol` 等重载后选中新基金、表格与详情「我的基金」徽标、二次确认移除、统计卡含我的基金 N 只；`types.ts`/`styles.css` 同步。
+- **测试/实测**：新增 `backend/tests/test_fund_search_my.py` 4 项 + `test_api.py::test_funds_search_and_my_endpoints`；全量 pytest **111 passed**；test:ui 6/6；build 通过。真实探针与 Electron：搜索 009265 0.36s → 加入约 0.47s → overview 11 只（自定义项 主动权益/管理费 1.20%/萧楠）→ research 正常（同类组 5 只、样本 11、风格 大盘·平衡）；023456 债券型加入/自动选中/移除；510300 ETF 被拒绝并提示；移除后回 10 只。
+- **局限**：搜索源可能限流/改版（失败仅本地）；远程最新净值滞后以详情为准；场内 ETF 不加入；我的基金未纳入备份 v1；jbgk 失败时分类可能「其他」、费率 null；样本分位/教学星级随增删变化，非晨星评级。
+
 ### 2026-12-21 · 基金深度研究：风险调整收益 / 风格箱代理 / 教学星级解释 / 同类对比（S5-003，D-065）
 
 - **后端**：新增 `backend/tradegame_backend/fund_research.py`（`FundResearchService(settings, registry, funds, provider, tencent)`：近 3 年累计净值风险指标含 Sortino（MAR=2%）/正收益日占比/最好最差单日；同类对比（本地目录 5 类粗分类、真实/演示分组、近1年/近3年/夏普/最大回撤/管理费率组内排名，并列同值同名次）；教学星级解释（本页真实基金夏普排名/分位 + 同类组排名，明确非晨星官方及缺失官方要素）；简化风格箱代理（季报前十大持仓 + 腾讯行情加权中位总市值/PE/PB，≥1500 亿大盘/≥500 亿中盘，PE/PB 阈值价值/平衡/成长；债券/商品/QDII/ETF 联接/前十大权重<15%/档案失败给出不适用原因）；`FundService.research_series` 日频累计净值；`GET /api/funds/{code}/research`；档案/持仓行情缓存、stale 与 force_demo 回退且不触网）。

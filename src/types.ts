@@ -765,7 +765,7 @@ export interface FundItem {
   name: string;
   category: string;
   company: string;
-  fee_rate: number;
+  fee_rate: number | null;
   custody_fee: number | null;
   sales_service_fee: number | null;
   fee_source: string;
@@ -786,6 +786,7 @@ export interface FundItem {
   latest_nav: number | null;
   latest_cumulative_nav: number | null;
   nav_basis: string;
+  is_custom?: boolean;
   metrics: FundMetrics;
   nav_series: FundNavPoint[];
 }
@@ -808,8 +809,45 @@ export interface FundsOverview {
   demo_count: number;
   stale_count: number;
   data_as_of: string | null;
+  my_fund_codes: string[];
   updated_at: string;
   disclaimer: string;
+}
+
+export interface FundSearchItem {
+  code: string;
+  symbol: string;
+  name: string;
+  type: string | null;
+  company: string | null;
+  manager: string | null;
+  nav: number | null;
+  nav_date: string | null;
+  is_catalog: boolean;
+  is_custom: boolean;
+  is_etf: boolean;
+  source: string;
+  is_demo: boolean;
+}
+
+export interface FundSearchResponse {
+  q: string;
+  items: FundSearchItem[];
+  remote_available: boolean;
+  source: string;
+  source_label: string;
+  is_demo: boolean;
+  note: string;
+}
+
+export interface FundMyResponse {
+  added?: boolean;
+  removed?: boolean;
+  code: string;
+  name?: string;
+  category?: string;
+  is_demo?: boolean;
+  note?: string;
 }
 
 export interface EtfProfileInfo {

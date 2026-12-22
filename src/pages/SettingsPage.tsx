@@ -256,8 +256,12 @@ export function SettingsPage() {
                   <span>基金页详情下方「基金深度研究」：风险调整收益（含索提诺/正收益日占比）、教学星级解释、简化风格箱（前十大持仓市值/PE/PB 代理，方法演示非晨星官方）、同类组经理/规模/费率对比；真实/缓存/演示逐项标注。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-warn">后续 · 待用户确认</span>
-                  <span>Phase 4 非暂缓项与基金方向 B（S5-001 真实净值 / S5-002 ETF 资料 / S5-003 深度研究）已全部上线，并已补内置 A 股交易日历、板块三类新浪备用源、全景资金流 3/5 日窗口与性能基线采样（PLT-004）；后续增强（如东财限流下的资金流真实备用源、研究实验室增强、安装包/自动更新等）需单独确认后再排期。</span>
+                  <span className="badge badge-live">已完成 · 基金搜索与我的基金</span>
+                  <span>基金页顶部可按 6 位代码/名称/拼音搜索任意场外基金（东财公开搜索 + 本地目录，失败回退并标注），加入本机「我的基金」（≤30 只、可移除、场内 ETF 拒绝并提示去行情页）；我的基金并入对比表、同类组、教学星级样本与深度研究。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-warn">进行中 · 基金模块 2.0</span>
+                  <span>2026-12-22 用户确认启动基金模块 2.0：S5-009 搜索/我的基金已完成；下一步 S5-010 经理任职/规模变动历史、S5-011 基金对比（2–4 只）与同类分位扩展，S5-012 ETF 跟踪误差覆盖可选。其他增强（如东财限流下的资金流真实备用源、安装包/自动更新等）仍需单独确认。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-muted">后续 / 暂缓</span>

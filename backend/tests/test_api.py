@@ -454,6 +454,32 @@ def test_funds_overview(client):
     assert fund["metrics"]["max_drawdown"] <= 0
 
 
+def test_funds_search_and_my_endpoints(client):
+    search = client.get("/api/funds/search", params={"q": "易方达"})
+    assert search.status_code == 200
+    body = search.json()
+    assert body["is_demo"] is True and body["remote_available"] is False
+    assert "演示模式" in body["note"]
+    codes = [item["code"] for item in body["items"]]
+    assert "110022" in codes
+    item = next(entry for entry in body["items"] if entry["code"] == "110022")
+    assert item["is_catalog"] is True and item["source"] == "catalog"
+    assert client.get("/api/funds/search", params={"q": ""}).json()["items"] == []
+
+    sample = client.post("/api/funds/my", json={"code": "110022"})
+    assert sample.status_code == 200
+    assert sample.json()["added"] is False and sample.json()["is_demo"] is True
+    assert client.post("/api/funds/my", json={"code": "abc"}).status_code == 400
+    unknown = client.post("/api/funds/my", json={"code": "999999"})
+    assert unknown.status_code == 400
+    assert "演示模式" in unknown.json()["detail"]
+
+    assert client.delete("/api/funds/my/110022").status_code == 404
+    assert client.delete("/api/funds/my/999999").status_code == 404
+    overview = client.get("/api/funds/overview").json()
+    assert overview["my_fund_codes"] == []
+
+
 def test_fund_research_endpoint(client):
     response = client.get("/api/funds/110022/research")
     assert response.status_code == 200

@@ -9326,3 +9326,104 @@ tr.clickable-row:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Fund search & my funds (S5-009)                                    */
+/* ------------------------------------------------------------------ */
+
+.fund-search-box {
+  margin-bottom: 10px;
+}
+
+.fund-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fund-search-input {
+  position: relative;
+  flex: 1 1 420px;
+  max-width: 680px;
+}
+
+.fund-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.fund-search-results {
+  margin-top: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.35);
+  padding: 8px 10px;
+}
+
+.fund-search-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+  line-height: 1.55;
+}
+
+.fund-search-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fund-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.fund-search-item:first-child {
+  border-top: 0;
+}
+
+.fund-search-item-main {
+  min-width: 0;
+}
+
+.fund-search-item-main .cell-sub {
+  white-space: normal;
+  line-height: 1.5;
+}
+
+.fund-search-item-actions {
+  flex-shrink: 0;
+}
+
+.fund-remove-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.research-mini-note {
+  color: #7dd3fc;
+  line-height: 1.5;
+}

@@ -137,6 +137,11 @@ class FakeFunds:
     def overview(self) -> dict:
         return _overview(self.demo)
 
+    def find_raw_fund(self, code: str) -> dict | None:
+        from tradegame_backend.catalog import get_raw_fund
+
+        return get_raw_fund(f"fund.{code}")
+
     def research_series(self, code: str) -> dict:
         days = pd.bdate_range(end="2026-12-18", periods=780)
         nav = {}

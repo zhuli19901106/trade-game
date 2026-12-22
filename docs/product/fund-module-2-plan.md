@@ -53,7 +53,7 @@
 
 - URL：`https://fundsuggest.eastmoney.com/FundSearch/api/FundSearchAPI.ashx?m=1&key={q}`，GET，UA + `Referer: https://fund.eastmoney.com/`，实测 0.1–0.4s。
 - 返回 `{ErrCode, Datas: [{CODE, NAME, CATEGORY, CATEGORYDESC, FundBaseInfo:{FCODE, SHORTNAME, JJGS, JJJL, FTYPE, FSRQ, DWJZ, ...}}]}`。
-- 过滤：`CATEGORYDESC == "基金"` 且 `FundBaseInfo.FCODE` 为 6 位数字且非空；排除 `NAME` 含 `ETF` 但不含 `联接` 的场内 ETF；排除指数条目（`FundBaseInfo` 为空，如 399997 中证白酒）。
+- 过滤：`CATEGORYDESC == "基金"` 且 `FundBaseInfo.FCODE` 为 6 位数字且非空；场内 ETF（`NAME` 含 `ETF` 且不含 `联接`）**保留并标 `is_etf=true`**（初稿写排除；实施调整为保留以便前端提示“请到行情页查看 ETF 资料”，后端添加时再次拒绝）；排除指数条目（`FundBaseInfo` 为空，如 399997 中证白酒）。
 - 示例：`易方达消费行业股票A` → 110022；`023456` → 汇添富增强回报债券C（债券型-混合二级，经理胡奕,王星星）；`白酒` → 032137/012414/161725（+ 指数条目被过滤）；`510300` → 沪深300ETF华泰柏瑞（过滤，提示场内 ETF 请到行情页）。
 - 注意：搜索结果中 `DWJZ/FSRQ` 可能为空（部分份额/新基金）；`FTYPE` 用于分类，`JJGS/JJJL` 为公司与现任经理。
 

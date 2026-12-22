@@ -4,13 +4,14 @@ import { BookOpen, RefreshCw, Search } from 'lucide-react';
 import { api } from '../api/client';
 import { useApi } from '../hooks/useApi';
 import { navigate } from '../hooks/useHashRoute';
-import type { FundItem, FundsOverview } from '../types';
+import type { FundItem, FundMyResponse, FundsOverview } from '../types';
 import { PageHeader } from '../components/PageHeader';
 import { EChart } from '../components/EChart';
 import { SourceBadge } from '../components/SourceBadge';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { GlossaryLink } from '../components/GlossaryLink';
 import { FundResearchPanel } from '../components/fund/FundResearchPanel';
+import { FundSearchBox } from '../components/fund/FundSearchBox';
 import { activateOnKey } from '../lib/a11y';
 import {
   fmtNumber,
@@ -40,6 +41,10 @@ export function FundsPage() {
   const [category, setCategory] = useState('全部');
   const [query, setQuery] = useState('');
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  const [pendingSymbol, setPendingSymbol] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removingCustom, setRemovingCustom] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const funds = overview.data?.funds ?? [];
   const categories = ['全部', ...(overview.data?.categories ?? [])];
@@ -56,11 +61,25 @@ export function FundsPage() {
   }, [funds, category, query]);
 
   useEffect(() => {
+    setConfirmRemove(false);
+    setRemoveError(null);
+  }, [selectedSymbol]);
+
+  useEffect(() => {
+    if (pendingSymbol) return;
     if (filtered.length === 0) return;
     if (!selectedSymbol || !filtered.some((fund) => fund.symbol === selectedSymbol)) {
       setSelectedSymbol(filtered[0].symbol);
     }
-  }, [filtered, selectedSymbol]);
+  }, [filtered, selectedSymbol, pendingSymbol]);
+
+  useEffect(() => {
+    if (!pendingSymbol) return;
+    if (overview.data?.funds.some((fund) => fund.symbol === pendingSymbol)) {
+      setSelectedSymbol(pendingSymbol);
+      setPendingSymbol(null);
+    }
+  }, [pendingSymbol, overview.data]);
 
   const selected: FundItem | null =
     filtered.find((fund) => fund.symbol === selectedSymbol) ?? filtered[0] ?? null;
@@ -113,6 +132,34 @@ export function FundsPage() {
   const data = overview.data;
   const allDemo = Boolean(data?.is_demo && !data?.mixed);
   const sampleCount = summary?.sample_count ?? summary?.count ?? 0;
+  const myFundCount = data?.my_fund_codes?.length ?? 0;
+
+  function handleSearchSelect(symbol: string) {
+    setCategory('全部');
+    setQuery('');
+    if (overview.data?.funds.some((fund) => fund.symbol === symbol)) {
+      setPendingSymbol(null);
+      setSelectedSymbol(symbol);
+    } else {
+      setPendingSymbol(symbol);
+    }
+  }
+
+  async function handleRemoveCustom(code: string) {
+    setRemovingCustom(true);
+    setRemoveError(null);
+    try {
+      await api.del<FundMyResponse>(`/api/funds/my/${encodeURIComponent(code)}`);
+      setConfirmRemove(false);
+      setPendingSymbol(null);
+      setSelectedSymbol(null);
+      overview.reload();
+    } catch (err: unknown) {
+      setRemoveError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRemovingCustom(false);
+    }
+  }
 
   return (
     <div className="page">
@@ -167,7 +214,9 @@ export function FundsPage() {
                 ? `真实 ${data.real_count} 只 · 演示回退 ${data.demo_count} 只`
                 : data.is_demo
                   ? '演示模式样本（全部为模拟数据）'
-                  : `覆盖主动权益 / 指数 / 债券 / 商品 / QDII · 数据截至 ${data.data_as_of ?? '—'}`}
+                  : `覆盖主动权益 / 指数 / 债券 / 商品 / QDII / 其他 · 数据截至 ${data.data_as_of ?? '—'}${
+                      myFundCount > 0 ? ` · 含我的基金 ${myFundCount} 只` : ''
+                    }`}
             </div>
           </div>
           <div className="stat-card">
@@ -212,6 +261,8 @@ export function FundsPage() {
             </div>
             <SourceBadge isDemo={overview.data.is_demo} sourceLabel={overview.data.source_label} />
           </div>
+
+          <FundSearchBox onSelectSymbol={handleSearchSelect} onChanged={overview.reload} />
 
           <div className="filter-row">
             <div className="chip-row">
@@ -274,6 +325,7 @@ export function FundsPage() {
                             <span className="cell-name">{fund.name}</span>
                             {fund.is_demo && <span className="badge badge-demo">演示</span>}
                             {!fund.is_demo && fund.stale && <span className="badge badge-warn">缓存</span>}
+                            {fund.is_custom && <span className="badge badge-live">我的基金</span>}
                           </div>
                           <div className="cell-sub num" title={fund.nav_date ? `净值日期 ${fund.nav_date}` : undefined}>
                             {fund.code} · {fund.company}
@@ -332,6 +384,7 @@ export function FundsPage() {
               <div className="panel-title">
                 {selected.name}
                 <span className="badge badge-type">{selected.category}</span>
+                {selected.is_custom && <span className="badge badge-live">我的基金</span>}
                 {selected.rating != null && (
                   <span className="stars" title={selected.rating_note}>{stars(selected.rating)}</span>
                 )}
@@ -344,10 +397,45 @@ export function FundsPage() {
               </div>
             </div>
             <div className="fund-detail-badges">
+              {selected.is_custom && (
+                <>
+                  {confirmRemove ? (
+                    <span className="fund-remove-confirm">
+                      <span className="small-text">确认移除？</span>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger"
+                        disabled={removingCustom}
+                        onClick={() => void handleRemoveCustom(selected.code)}
+                      >
+                        {removingCustom ? '移除中…' : '确认移除'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={removingCustom}
+                        onClick={() => setConfirmRemove(false)}
+                      >
+                        取消
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setConfirmRemove(true)}
+                    >
+                      移除我的基金
+                    </button>
+                  )}
+                </>
+              )}
               {selected.stale && <span className="badge badge-warn">缓存数据</span>}
               <SourceBadge isDemo={selected.is_demo} sourceLabel={selected.source_label} />
             </div>
           </div>
+
+          {removeError && <div className="error-text small-text">移除失败：{removeError}</div>}
 
           {(selected.data_note || selected.rating_note) && (
             <div

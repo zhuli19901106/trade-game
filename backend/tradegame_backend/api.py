@@ -26,6 +26,8 @@ from .schemas import (
     FactorCorrelationRequest,
     FactorTestRequest,
     FinancialBuildRequest,
+    FundCompareRequest,
+    FundMyRequest,
     LabAttributionRequest,
     LabCompareRequest,
     ResearchDatasetBuildRequest,
@@ -288,6 +290,21 @@ async def watchlist_update(request: Request, symbol: str, payload: WatchlistUpda
 @router.get("/funds/overview")
 async def funds_overview(request: Request) -> dict:
     return await asyncio.to_thread(_services(request).funds.overview)
+
+
+@router.get("/funds/search")
+async def funds_search(request: Request, q: str = "", limit: int = 10) -> dict:
+    return await asyncio.to_thread(_services(request).funds.search_funds, q, limit)
+
+
+@router.post("/funds/my")
+async def funds_add_my(request: Request, payload: FundMyRequest) -> dict:
+    return await asyncio.to_thread(_services(request).funds.add_my_fund, payload.code)
+
+
+@router.delete("/funds/my/{code}")
+async def funds_remove_my(request: Request, code: str) -> dict:
+    return await asyncio.to_thread(_services(request).funds.remove_my_fund, code)
 
 
 @router.get("/funds/{code}/research")

@@ -140,6 +140,60 @@ def parse_pingzhongdata(text: str) -> dict[str, Any]:
     }
 
 
+def is_etf_fund_name(name: str | None) -> bool:
+    """True for exchange-traded ETFs (but not OTC feeder funds named 联接)."""
+    text = str(name or "").upper()
+    return "ETF" in text and "联接" not in text
+
+
+def parse_fund_search_payload(payload: Any, limit: int = 10) -> list[dict[str, Any]]:
+    """Parse Eastmoney FundSearchAPI results into normalized OTC/ETF items.
+
+    Non-fund entries (indices, stocks) have an empty FundBaseInfo and are
+    skipped. ETFs are kept but flagged ``is_etf=true`` so the UI can point users
+    to the market page; adding an ETF to 「我的基金」 is rejected server-side.
+    """
+    if not isinstance(payload, dict):
+        return []
+    items: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for entry in payload.get("Datas") or []:
+        if not isinstance(entry, dict):
+            continue
+        category = entry.get("CATEGORYDESC")
+        if category not in (None, "", "基金"):
+            continue
+        base = entry.get("FundBaseInfo")
+        if not isinstance(base, dict) or not base:
+            continue
+        code = str(base.get("FCODE") or entry.get("CODE") or "").strip()
+        name = str(base.get("SHORTNAME") or entry.get("NAME") or base.get("NAME") or "").strip()
+        if not re.fullmatch(r"\d{6}", code) or not name or code in seen:
+            continue
+        seen.add(code)
+        manager_raw = base.get("JJJL")
+        if isinstance(manager_raw, list):
+            manager = "、".join(str(item).strip() for item in manager_raw if str(item).strip()) or None
+        else:
+            manager = str(manager_raw or "").strip() or None
+        nav_date = str(base.get("FSRQ") or "").strip() or None
+        items.append(
+            {
+                "code": code,
+                "name": name,
+                "type": str(base.get("FTYPE") or "").strip() or None,
+                "company": str(base.get("JJGS") or "").strip() or None,
+                "manager": manager,
+                "nav": _opt_float(base.get("DWJZ")),
+                "nav_date": nav_date,
+                "is_etf": is_etf_fund_name(name),
+            }
+        )
+        if len(items) >= max(1, int(limit)):
+            break
+    return items
+
+
 def parse_lsjz_payload(payload: Any) -> list[dict[str, Any]]:
     """Parse the latest NAV list from api.fund.eastmoney.com/f10/lsjz."""
     if not isinstance(payload, dict):
@@ -251,6 +305,44 @@ class EastmoneyFundProvider:
             return parse_lsjz_payload(response.json())
         except Exception:  # noqa: BLE001 - optional freshness refresh
             return []
+
+    SEARCH_URL = "https://fundsuggest.eastmoney.com/FundSearch/api/FundSearchAPI.ashx"
+    JBGK_URL = "https://fundf10.eastmoney.com/jbgk_{code}.html"
+
+    def search_funds(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
+        response = self._session().get(
+            self.SEARCH_URL,
+            params={"m": "1", "key": query},
+            headers={"Referer": "https://fund.eastmoney.com/"},
+            timeout=8,
+        )
+        response.raise_for_status()
+        return parse_fund_search_payload(response.json(), limit=limit)
+
+    def fetch_basic_meta(self, code: str) -> dict[str, Any]:
+        """Fetch jbgk basic profile (fund type/company/benchmark/fees).
+
+        Returns ``{}`` when the page is unavailable; callers treat basic meta as
+        optional and fall back to pingzhongdata / search metadata.
+        """
+        from .etf_data import parse_jbgk_html
+
+        for attempt in range(2):
+            try:
+                response = self._session().get(
+                    self.JBGK_URL.format(code=code),
+                    headers={"Referer": f"https://fundf10.eastmoney.com/jbgk_{code}.html"},
+                    timeout=10,
+                )
+                if response.status_code >= 500:
+                    raise ProviderError(f"基金档案页返回 HTTP {response.status_code}")
+                response.raise_for_status()
+                response.encoding = "utf-8"
+                return parse_jbgk_html(response.text or "")
+            except Exception:  # noqa: BLE001 - basic metadata is optional
+                if attempt == 0:
+                    time.sleep(0.35)
+        return {}
 
     def _fetch_fees(self, code: str) -> dict[str, float | None]:
         empty = {

@@ -280,6 +280,14 @@ class BackupImportRequest(BaseModel):
     backup: Any = None
 
 
+class FundMyRequest(BaseModel):
+    code: str = ""
+
+
+class FundCompareRequest(BaseModel):
+    codes: list[str] = Field(default_factory=list)
+
+
 class BacktestRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
