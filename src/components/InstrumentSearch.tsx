@@ -15,7 +15,7 @@ const TYPE_ORDER = ['index', 'etf', 'stock', 'fund'];
 
 export function InstrumentSearch({
   onSelect,
-  placeholder = '搜索代码 / 名称 / 拼音首字母（如 600519、gzmt、00700、茅台）',
+  placeholder = '搜索代码、名称或拼音',
   className = '',
   autoFocus = false,
 }: InstrumentSearchProps) {

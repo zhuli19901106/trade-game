@@ -153,7 +153,7 @@ export function SectorFinancialCompare({ code, sectorDisplayed }: { code: string
       {!data && !loading && !error && (
         <p className="sector-fin-hint">
           按板块展示顺序（涨幅降序）取前 {limit} 只成分股（当前展示 {sectorDisplayed} 只），逐只读取最新报告期的 F10
-          财务指标并计算中位数。按需点击加载，避免一次请求过多标的；财务数据为报告期累计口径，混合报告期不可直接横比。
+          财务指标并计算中位数。点击后按需加载；财务数据为报告期累计口径，不同报告期不可直接比较。
         </p>
       )}
       {loading && !data && <p className="sector-fin-hint">正在读取成分股最新财务指标（逐只缓存 1 小时/休市 6 小时）…</p>}
@@ -185,7 +185,7 @@ export function SectorFinancialCompare({ code, sectorDisplayed }: { code: string
           )}
           {data.period_mixed && (
             <div className="banner banner-warn compact-banner">
-              注意：样本混合了多个报告期（{data.report_periods.join(' / ')}）。报告期为累计口径，不同报告期不能直接横比；
+              说明：样本混合了多个报告期（{data.report_periods.join(' / ')}）。报告期为累计口径，不同报告期不可直接比较；
               请以各行“报告期”为准。
             </div>
           )}
@@ -221,7 +221,7 @@ export function SectorFinancialCompare({ code, sectorDisplayed }: { code: string
               })}
             </div>
           ) : (
-            <EmptyState message="该板块前几只成分股暂无可用的财务摘要（可能为 ETF / 指数 / 港股，或 F10 接口暂不可用）。" />
+            <EmptyState message="该板块成分股暂无可用的财务摘要（可能为 ETF、指数、港股，或数据暂不可用）。" />
           )}
 
           {itemCount > 0 && (
@@ -314,8 +314,7 @@ export function SectorFinancialCompare({ code, sectorDisplayed }: { code: string
 
           <p className="sector-fin-hint">{data.note}</p>
           <p className="sector-fin-hint">
-            口径提示：财务指标与估值不是同一时间维度（估值见个股「基本面」tab 的行情快照）；中位数对极端值更稳健，但样本为
-            板块展示的涨幅头部成分股，存在选择偏差。点击任意行进入个股详情查看完整公司概况与 8 期财务表。
+            说明：财务指标与估值不是同一时间维度（估值见个股「基本面」的行情快照）；中位数对极端值更稳健，但样本为板块展示的涨幅居前成分股，存在选择偏差。点击任意行查看完整公司概况与财务表。
           </p>
           <div className="glossary-link-row">
             <GlossaryLink id="fundamentals" label="基本面指标" />

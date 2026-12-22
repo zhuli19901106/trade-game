@@ -25,7 +25,7 @@ export const WEEK1_TASKS: WeekOneTaskDef[] = [
     id: 'week1-day1',
     day: '第 1 天',
     title: '浏览态势全景与设置',
-    detail: '看指数分时、市场广度与温度、板块主线、异动与自选；试一下 Ctrl+K 搜索。',
+    detail: '查看指数分时、市场广度与温度、板块主线、异动与自选；使用 Ctrl+K 搜索。',
     target: '/',
     linkLabel: '去态势全景',
   },
@@ -57,7 +57,7 @@ export const WEEK1_TASKS: WeekOneTaskDef[] = [
     id: 'week1-day5',
     day: '第 5 天',
     title: '写一份实验记录',
-    detail: '写下本周最意外的一个发现 + 下周想弄清楚的 3 个问题。',
+    detail: '写下本周最意外的一个发现，以及下周待研究的 3 个问题。',
     target: '/daily?tab=journal',
     linkLabel: '去决策日志',
   },
@@ -115,7 +115,7 @@ export function LearningProgressPanel({
           </h2>
           <p className="muted small-text">
             章节已读、第一周任务、概念已读与自测自评仅保存在本机{' '}
-            <code>data/daily/learning_progress.json</code>，用于自我跟踪——已勾选不代表掌握，自测题为自评记录，不构成成绩或投资建议。
+            仅保存在本机，用于自我跟踪；已勾选不代表掌握，自测为自评记录，不构成成绩或投资建议。
           </p>
         </div>
         <button

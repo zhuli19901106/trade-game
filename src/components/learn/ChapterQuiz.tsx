@@ -187,7 +187,7 @@ export function ChapterQuiz({
                 className="input learn-quiz-input"
                 rows={2}
                 maxLength={2000}
-                placeholder="先写下你的答案（可留空；仅本机保存）"
+                placeholder="输入答案（可选，仅本机保存）"
                 aria-label={`自测题 ${item.number} 我的答案`}
                 value={answers[item.id] ?? ''}
                 disabled={disabled}
@@ -225,7 +225,7 @@ export function ChapterQuiz({
                   <p>{item.answer ? renderInline(item.answer) : '（本章未找到对应参考答案）'}</p>
                   {entry ? (
                     <div className="learn-quiz-assess">
-                      <span className="muted small-text">看完答案，自评一下：</span>
+                      <span className="muted small-text">核对答案后自评：</span>
                       <button
                         type="button"
                         className={`btn btn-sm ${entry.correct === true ? 'btn-primary is-active' : ''}`}

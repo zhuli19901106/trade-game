@@ -80,15 +80,18 @@ const ROUTES = [
   },
   {
     hash: '#/funds',
-    expect: 'funds comparison page + deep research panel (风格箱/同类对比/星级解释)',
+    expect: 'funds comparison page + deep research panel (风格箱/经理与规模历史/同类对比/星级解释)',
     wait: 6500,
     check: `(() => {
       const active = document.querySelector('.sidebar-nav .nav-item.active')?.textContent.replace(/\\s+/g, ' ').trim() || '';
       const text = document.body.innerText;
       const research = !!document.querySelector('.fund-research-panel');
+      const searchBox = !!document.querySelector('.fund-search-input input');
+      const compareInputs = document.querySelectorAll('.fund-table .compare-check-cell input[type=checkbox]').length;
+      const compareBar = !!document.querySelector('.fund-compare-bar');
       return {
-        ok: active.includes('基金') && text.includes('基金对比表') && research && text.includes('简化风格箱') && text.includes('同类对比') && text.includes('教学星级解释'),
-        active, research,
+        ok: active.includes('基金') && text.includes('基金对比表') && research && searchBox && compareBar && compareInputs >= 10 && text.includes('简化风格箱') && text.includes('经理与规模历史') && text.includes('基金经理变动一览') && text.includes('同类对比') && text.includes('教学星级解释'),
+        active, research, searchBox, compareInputs,
       };
     })()`,
   },
@@ -215,6 +218,19 @@ const ROUTES = [
       return {
         ok: !!focus && focus.textContent.includes('Black-Scholes-Merton') && focus.textContent.includes('延伸阅读'),
         term: focus?.querySelector('h2')?.textContent.trim() || '',
+      };
+    })()`,
+  },
+  {
+    hash: '#/assistant',
+    expect: 'AI assistant page (sessions, welcome/composer, tools & skills entry)',
+    wait: 2200,
+    check: `(() => {
+      const active = document.querySelector('.sidebar-nav .nav-item.active')?.textContent.replace(/\\s+/g, ' ').trim() || '';
+      const text = document.body.innerText;
+      return {
+        ok: active.includes('AI 助手') && !!document.querySelector('.assistant-page') && !!document.querySelector('.ai-session-panel') && !!document.querySelector('.ai-composer textarea') && text.includes('AI 助手') && text.includes('模型与技能'),
+        active,
       };
     })()`,
   },

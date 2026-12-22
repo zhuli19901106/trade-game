@@ -1159,7 +1159,7 @@ export function StrategyLabPanel() {
                   : '运行策略回测'}
             </button>
             <p className="footnote">
-              所有策略均为多头/现金组合，历史模拟不预测未来，不构成投资建议；ETF 首次拉取历史数据可能需要几秒。
+              所有策略均为多头或现金组合，历史模拟不代表未来表现，不构成投资建议。
             </p>
           </>
         )}
@@ -1247,7 +1247,7 @@ export function StrategyLabPanel() {
             )}
             {sampleWarn && (
               <div className="banner banner-warn compact-banner">
-                当前股票池为抽样（{sizeBasisLabel(result.data.dataset?.size_basis)}）：因子组合结果仅用于体验流程，不能代表指数整体。
+                当前股票池为抽样（{sizeBasisLabel(result.data.dataset?.size_basis)}）：结果仅用于流程教学，不代表指数整体。
               </div>
             )}
 
@@ -1361,7 +1361,7 @@ export function StrategyLabPanel() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <div className="panel-title">成本与约束敏感性（S3-005）</div>
+                  <div className="panel-title">成本与约束敏感性</div>
                   <div className="panel-subtitle">
                     同一套交易规则下，仅改变单边成本假设（0–50 bps）重算；高亮行为当前参数。
                   </div>
@@ -1418,9 +1418,9 @@ export function StrategyLabPanel() {
               <section className="panel factor-validation-panel strategy-validation-panel">
                 <div className="panel-header">
                   <div>
-                    <div className="panel-title">策略级滚动前推（参数选择，S3-008）</div>
+                    <div className="panel-title">策略级滚动前推（参数选择）</div>
                     <div className="panel-subtitle">
-                      同一 ETF 池上按回看窗口 × 持有只数做参数网格；每折只用该折开始前已实现的调仓期选参，再评估下一段时间的样本外表现，避免“先看全样本再挑最好的参数”。
+                      在 ETF 池上按回看窗口与持有只数构建参数网格；每折仅使用该折开始前的数据选择参数，再评估下一段样本外表现。
                     </div>
                   </div>
                 </div>
@@ -1517,7 +1517,7 @@ export function StrategyLabPanel() {
                       )}
                       <p className="footnote">
                         颜色红 = 数值高（收益高/夏普高），绿 = 数值低（收益低/回撤深）；悬停查看年化、夏普、最大回撤与换手。热力图是
-                        <strong>全样本</strong>表现（含事后挑参偏差），并不代表样本外有效——样本外表现请看上方逐折表与滚动前推汇总。
+                        <strong>全样本</strong>表现包含事后选参偏差，不代表样本外有效。
                       </p>
                     </div>
                     <div className="factor-subsection">
@@ -1701,8 +1701,7 @@ export function StrategyLabPanel() {
                 <div>
                   <div className="panel-title">保存到实验档案</div>
                   <div className="panel-subtitle">
-                    保存策略参数、数据版本、净值/回撤/成本敏感性/调仓明细与局限为 JSON + Markdown 草稿到{' '}
-                    <code>data/experiments/</code>。
+                    保存策略参数、数据版本、净值、回撤、成本敏感性、调仓明细与局限为实验档案。
                   </div>
                 </div>
               </div>
@@ -2083,7 +2082,7 @@ function DcaResultView({
           <div>
             <div className="panel-title">保存到实验档案</div>
             <div className="panel-subtitle">
-              保存定投标的、频率、成本、定投明细与局限为 JSON + Markdown 草稿到 <code>data/experiments/</code>。
+              保存定投标的、频率、成本、定投明细与局限为实验档案。
             </div>
           </div>
         </div>
@@ -2440,7 +2439,7 @@ function GridResultView({
           <div>
             <div className="panel-title">保存到实验档案</div>
             <div className="panel-subtitle">
-              保存网格标的、步长/格数/底仓、成本、成交明细与局限为 JSON + Markdown 草稿到 <code>data/experiments/</code>。
+              保存网格标的、步长、格数、底仓、成本、成交明细与局限为实验档案。
             </div>
           </div>
         </div>

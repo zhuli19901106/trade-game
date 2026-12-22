@@ -454,6 +454,32 @@ def test_funds_overview(client):
     assert fund["metrics"]["max_drawdown"] <= 0
 
 
+def test_funds_search_and_my_endpoints(client):
+    search = client.get("/api/funds/search", params={"q": "易方达"})
+    assert search.status_code == 200
+    body = search.json()
+    assert body["is_demo"] is True and body["remote_available"] is False
+    assert "演示模式" in body["note"]
+    codes = [item["code"] for item in body["items"]]
+    assert "110022" in codes
+    item = next(entry for entry in body["items"] if entry["code"] == "110022")
+    assert item["is_catalog"] is True and item["source"] == "catalog"
+    assert client.get("/api/funds/search", params={"q": ""}).json()["items"] == []
+
+    sample = client.post("/api/funds/my", json={"code": "110022"})
+    assert sample.status_code == 200
+    assert sample.json()["added"] is False and sample.json()["is_demo"] is True
+    assert client.post("/api/funds/my", json={"code": "abc"}).status_code == 400
+    unknown = client.post("/api/funds/my", json={"code": "999999"})
+    assert unknown.status_code == 400
+    assert "演示模式" in unknown.json()["detail"]
+
+    assert client.delete("/api/funds/my/110022").status_code == 404
+    assert client.delete("/api/funds/my/999999").status_code == 404
+    overview = client.get("/api/funds/overview").json()
+    assert overview["my_fund_codes"] == []
+
+
 def test_fund_research_endpoint(client):
     response = client.get("/api/funds/110022/research")
     assert response.status_code == 200
@@ -465,6 +491,12 @@ def test_fund_research_endpoint(client):
     assert body["risk_stats"]["return_3y_annualized"] is not None
     assert body["rating_explanation"]["not_official"] is True
     assert "演示" in body["rating_explanation"]["explanation"]
+    assert body["manager_profiles"]["is_demo"] is True
+    assert body["manager_profiles"]["items"][0]["name"] == "演示经理"
+    assert body["manager_history"]["is_demo"] is True
+    assert body["manager_history"]["items"][0]["is_current"] is True
+    assert body["scale_history"]["is_demo"] is True
+    assert len(body["scale_history"]["items"]) == 5
     assert body["style_box"]["is_demo"] is True
     assert body["style_box"]["available"] is True
     assert body["style_box"]["size_key"] in {"large", "mid", "small"}
@@ -481,6 +513,36 @@ def test_fund_research_endpoint(client):
 
     missing = client.get("/api/funds/999999/research")
     assert missing.status_code == 404
+
+
+def test_fund_compare_endpoint(client):
+    response = client.post("/api/funds/compare", json={"codes": ["110022", "519736"]})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["codes"] == ["110022", "519736"]
+    assert len(body["items"]) == 2
+    assert body["is_demo"] is True
+    for item in body["items"]:
+        assert item["is_demo"] is True
+        assert item["fund"]["is_demo"] is True
+        assert item["risk_stats"]["is_demo"] is True
+        assert item["style_box"]["is_demo"] is True
+        assert item["manager_profiles"]["is_demo"] is True
+        assert "peers" not in item
+    assert len(body["caveats"]) == 4
+
+    assert client.post("/api/funds/compare", json={"codes": ["110022"]}).status_code == 400
+    assert (
+        client.post("/api/funds/compare", json={"codes": ["110022", "110022"]}).status_code
+        == 400
+    )
+    too_many = client.post(
+        "/api/funds/compare",
+        json={"codes": ["110022", "519736", "003096", "005827", "000961"]},
+    )
+    assert too_many.status_code == 400
+    unknown = client.post("/api/funds/compare", json={"codes": ["110022", "999999"]})
+    assert unknown.status_code == 404
 
 
 def test_etf_profile_endpoint(client):

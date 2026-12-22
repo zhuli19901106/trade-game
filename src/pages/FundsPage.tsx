@@ -4,13 +4,15 @@ import { BookOpen, RefreshCw, Search } from 'lucide-react';
 import { api } from '../api/client';
 import { useApi } from '../hooks/useApi';
 import { navigate } from '../hooks/useHashRoute';
-import type { FundItem, FundsOverview } from '../types';
+import type { FundItem, FundMyResponse, FundsOverview } from '../types';
 import { PageHeader } from '../components/PageHeader';
 import { EChart } from '../components/EChart';
 import { SourceBadge } from '../components/SourceBadge';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { GlossaryLink } from '../components/GlossaryLink';
 import { FundResearchPanel } from '../components/fund/FundResearchPanel';
+import { FundSearchBox } from '../components/fund/FundSearchBox';
+import { FundComparePanel } from '../components/fund/FundComparePanel';
 import { activateOnKey } from '../lib/a11y';
 import {
   fmtNumber,
@@ -40,6 +42,12 @@ export function FundsPage() {
   const [category, setCategory] = useState('全部');
   const [query, setQuery] = useState('');
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  const [pendingSymbol, setPendingSymbol] = useState<string | null>(null);
+  const [compareCodes, setCompareCodes] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removingCustom, setRemovingCustom] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const funds = overview.data?.funds ?? [];
   const categories = ['全部', ...(overview.data?.categories ?? [])];
@@ -56,11 +64,35 @@ export function FundsPage() {
   }, [funds, category, query]);
 
   useEffect(() => {
+    setConfirmRemove(false);
+    setRemoveError(null);
+  }, [selectedSymbol]);
+
+  useEffect(() => {
+    if (pendingSymbol) return;
     if (filtered.length === 0) return;
     if (!selectedSymbol || !filtered.some((fund) => fund.symbol === selectedSymbol)) {
       setSelectedSymbol(filtered[0].symbol);
     }
-  }, [filtered, selectedSymbol]);
+  }, [filtered, selectedSymbol, pendingSymbol]);
+
+  useEffect(() => {
+    if (!pendingSymbol) return;
+    if (overview.data?.funds.some((fund) => fund.symbol === pendingSymbol)) {
+      setSelectedSymbol(pendingSymbol);
+      setPendingSymbol(null);
+    }
+  }, [pendingSymbol, overview.data]);
+
+  useEffect(() => {
+    if (!overview.data) return;
+    setCompareCodes((prev) => {
+      const next = prev.filter((code) =>
+        overview.data?.funds.some((fund) => fund.code === code),
+      );
+      return next.length === prev.length ? prev : next;
+    });
+  }, [overview.data]);
 
   const selected: FundItem | null =
     filtered.find((fund) => fund.symbol === selectedSymbol) ?? filtered[0] ?? null;
@@ -113,12 +145,58 @@ export function FundsPage() {
   const data = overview.data;
   const allDemo = Boolean(data?.is_demo && !data?.mixed);
   const sampleCount = summary?.sample_count ?? summary?.count ?? 0;
+  const myFundCount = data?.my_fund_codes?.length ?? 0;
+
+  function handleSearchSelect(symbol: string) {
+    setCategory('全部');
+    setQuery('');
+    if (overview.data?.funds.some((fund) => fund.symbol === symbol)) {
+      setPendingSymbol(null);
+      setSelectedSymbol(symbol);
+    } else {
+      setPendingSymbol(symbol);
+    }
+  }
+
+  function toggleCompare(code: string) {
+    setCompareCodes((prev) => {
+      if (prev.includes(code)) return prev.filter((item) => item !== code);
+      if (prev.length >= 4) return prev;
+      return [...prev, code];
+    });
+  }
+
+  function clearCompare() {
+    setCompareCodes([]);
+    setCompareOpen(false);
+  }
+
+  async function handleRemoveCustom(code: string) {
+    setRemovingCustom(true);
+    setRemoveError(null);
+    try {
+      await api.del<FundMyResponse>(`/api/funds/my/${encodeURIComponent(code)}`);
+      setConfirmRemove(false);
+      setPendingSymbol(null);
+      setSelectedSymbol(null);
+      setCompareCodes((prev) => {
+        const next = prev.filter((item) => item !== code);
+        if (next.length < 2) setCompareOpen(false);
+        return next;
+      });
+      overview.reload();
+    } catch (err: unknown) {
+      setRemoveError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRemovingCustom(false);
+    }
+  }
 
   return (
     <div className="page">
       <PageHeader
         title="基金与 ETF 观察"
-        subtitle="用净值、费率、回撤与风险调整收益认识一只基金；ETF 的实时 K 线可在「行情」与「实验室」查看。"
+        subtitle="查看基金净值、费率、回撤、风险调整收益与深度研究；场内 ETF 可在行情页查看 ETF 资料。"
         actions={
           <button type="button" className="btn" onClick={overview.reload} disabled={overview.loading}>
             <RefreshCw size={14} className={overview.loading ? 'spin' : ''} />
@@ -167,7 +245,9 @@ export function FundsPage() {
                 ? `真实 ${data.real_count} 只 · 演示回退 ${data.demo_count} 只`
                 : data.is_demo
                   ? '演示模式样本（全部为模拟数据）'
-                  : `覆盖主动权益 / 指数 / 债券 / 商品 / QDII · 数据截至 ${data.data_as_of ?? '—'}`}
+                  : `覆盖主动权益 / 指数 / 债券 / 商品 / QDII / 其他 · 数据截至 ${data.data_as_of ?? '—'}${
+                      myFundCount > 0 ? ` · 含我的基金 ${myFundCount} 只` : ''
+                    }`}
             </div>
           </div>
           <div className="stat-card">
@@ -213,6 +293,8 @@ export function FundsPage() {
             <SourceBadge isDemo={overview.data.is_demo} sourceLabel={overview.data.source_label} />
           </div>
 
+          <FundSearchBox onSelectSymbol={handleSearchSelect} onChanged={overview.reload} />
+
           <div className="filter-row">
             <div className="chip-row">
               {categories.map((item) => (
@@ -238,13 +320,53 @@ export function FundsPage() {
             </div>
           </div>
 
+          <div className="fund-compare-bar">
+            <span className="muted small-text">基金对比（勾选 2–4 只）：</span>
+            {compareCodes.length === 0 ? (
+              <span className="muted small-text">尚未选择</span>
+            ) : (
+              compareCodes.map((code) => {
+                const fund = funds.find((item) => item.code === code);
+                return (
+                  <span key={code} className="compare-chip">
+                    <span>{fund?.name ?? code}</span>
+                    <button
+                      type="button"
+                      aria-label={`移出对比：${fund?.name ?? code}`}
+                      onClick={() => toggleCompare(code)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                );
+              })
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={compareCodes.length < 2}
+              onClick={() => setCompareOpen(true)}
+            >
+              开始对比（{compareCodes.length}/4）
+            </button>
+            {compareCodes.length > 0 && (
+              <button type="button" className="link-btn" onClick={clearCompare}>
+                清空
+              </button>
+            )}
+            {compareCodes.length >= 4 && (
+              <span className="muted small-text">已达 4 只上限</span>
+            )}
+          </div>
+
           {filtered.length === 0 ? (
-            <EmptyState message="没有符合筛选条件的基金，试试清空搜索或切换类别。" />
+            <EmptyState message="没有符合条件的基金，请调整筛选条件。" />
           ) : (
             <div className="table-scroll">
               <table className="data-table fund-table">
                 <thead>
                   <tr>
+                    <th className="compare-check-head">对比</th>
                     <th>基金</th>
                     <th>类别</th>
                     <th className="align-right">近 1 年</th>
@@ -269,11 +391,26 @@ export function FundsPage() {
                         onClick={() => setSelectedSymbol(fund.symbol)}
                         onKeyDown={(event) => activateOnKey(event, () => setSelectedSymbol(fund.symbol))}
                       >
+                        <td
+                          className="compare-check-cell"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={compareCodes.includes(fund.code)}
+                            disabled={
+                              !compareCodes.includes(fund.code) && compareCodes.length >= 4
+                            }
+                            aria-label={`加入对比：${fund.name}`}
+                            onChange={() => toggleCompare(fund.code)}
+                          />
+                        </td>
                         <td>
                           <div className="cell-title">
                             <span className="cell-name">{fund.name}</span>
                             {fund.is_demo && <span className="badge badge-demo">演示</span>}
                             {!fund.is_demo && fund.stale && <span className="badge badge-warn">缓存</span>}
+                            {fund.is_custom && <span className="badge badge-live">我的基金</span>}
                           </div>
                           <div className="cell-sub num" title={fund.nav_date ? `净值日期 ${fund.nav_date}` : undefined}>
                             {fund.code} · {fund.company}
@@ -325,6 +462,12 @@ export function FundsPage() {
         </section>
       )}
 
+      {compareOpen && compareCodes.length >= 2 && (
+        <div className="fund-compare-wrap">
+          <FundComparePanel codes={compareCodes} onClose={() => setCompareOpen(false)} />
+        </div>
+      )}
+
       {selected && (
         <section className="panel fund-detail-panel">
           <div className="panel-header">
@@ -332,6 +475,7 @@ export function FundsPage() {
               <div className="panel-title">
                 {selected.name}
                 <span className="badge badge-type">{selected.category}</span>
+                {selected.is_custom && <span className="badge badge-live">我的基金</span>}
                 {selected.rating != null && (
                   <span className="stars" title={selected.rating_note}>{stars(selected.rating)}</span>
                 )}
@@ -344,10 +488,45 @@ export function FundsPage() {
               </div>
             </div>
             <div className="fund-detail-badges">
+              {selected.is_custom && (
+                <>
+                  {confirmRemove ? (
+                    <span className="fund-remove-confirm">
+                      <span className="small-text">确认移除？</span>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger"
+                        disabled={removingCustom}
+                        onClick={() => void handleRemoveCustom(selected.code)}
+                      >
+                        {removingCustom ? '移除中…' : '确认移除'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={removingCustom}
+                        onClick={() => setConfirmRemove(false)}
+                      >
+                        取消
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setConfirmRemove(true)}
+                    >
+                      移除我的基金
+                    </button>
+                  )}
+                </>
+              )}
               {selected.stale && <span className="badge badge-warn">缓存数据</span>}
               <SourceBadge isDemo={selected.is_demo} sourceLabel={selected.source_label} />
             </div>
           </div>
+
+          {removeError && <div className="error-text small-text">移除失败：{removeError}</div>}
 
           {(selected.data_note || selected.rating_note) && (
             <div
@@ -465,11 +644,11 @@ export function FundsPage() {
                 </dd>
               </dl>
               <div className="callout">
-                <div className="callout-title">怎么看这只基金？</div>
+                <div className="callout-title">评估要点</div>
                 <ul className="plain-list">
-                  <li>先看<strong>最大回撤</strong>：它描述最坏情况下你要承受多深的浮亏。</li>
-                  <li>再看<strong>费率</strong>：长期持有中，1.5% 与 0.5% 的差距会被复利放大。</li>
-                  <li>最后看<strong>同类排名与风格</strong>：星级只在同类基金之间比较，不代表未来收益。</li>
+                  <li><strong>最大回撤</strong>：历史区间内自高点回落的最大幅度。</li>
+                  <li><strong>费率</strong>：长期持有时，费率差异会明显影响累计收益。</li>
+                  <li><strong>同类排名与风格</strong>：仅反映历史特征，不代表未来收益。</li>
                 </ul>
                 <button
                   type="button"
@@ -489,24 +668,20 @@ export function FundsPage() {
 
       <section className="panel roadmap-panel">
         <div className="panel-header">
-          <div className="panel-title">基金模块进展与后续方向</div>
+          <div className="panel-title">数据说明</div>
         </div>
         <div className="roadmap-list">
           <div className="roadmap-item">
-            <span className="badge badge-live">已完成</span>
-            <span>S5-001：接入场外基金真实净值/累计净值、阶段收益、回撤、波动与夏普比率；每只基金独立缓存，失败时依次回退缓存或明确标注的演示数据。</span>
+            <span className="badge badge-live">场外基金</span>
+            <span>净值、累计净值、阶段收益、回撤、波动、费率、规模与经理来自东方财富公开数据；数据源不可用时回退缓存或标注演示数据。</span>
           </div>
           <div className="roadmap-item">
-            <span className="badge badge-live">已完成</span>
-            <span>S5-002：沪深 ETF 资料页（行情页「ETF 资料」）接入折溢价/IOPV、跟踪指数与 1y/3y 跟踪误差、管理/托管费与季报前十大股票/债券持仓；债券/黄金/QDII 明确显示未计算原因。</span>
+            <span className="badge badge-live">ETF 资料</span>
+            <span>沪深 ETF 的折溢价、跟踪误差、费率与季报前十大持仓在行情页「ETF 资料」查看；债券与 QDII 暂未计算跟踪误差。</span>
           </div>
           <div className="roadmap-item">
-            <span className="badge badge-live">已完成</span>
-            <span>S5-003：基金深度研究（本页下方）——风险调整收益（含索提诺/正收益日占比）、教学星级解释、简化风格箱（前十大持仓市值/PE/PB 代理，方法演示、非晨星官方）与同类组经理/规模/费率对比。</span>
-          </div>
-          <div className="roadmap-item">
-            <span className="badge badge-muted">暂缓</span>
-            <span>衍生品专题仍按 2026-12-20 决定暂缓；Electron 安装包与自动更新按用户意见不急。</span>
+            <span className="badge badge-live">深度研究</span>
+            <span>包含风险调整收益、教学星级解释、简化风格箱（方法演示，非晨星官方评级）以及同类组经理、规模与费率对比。</span>
           </div>
         </div>
       </section>

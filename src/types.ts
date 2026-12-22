@@ -765,7 +765,7 @@ export interface FundItem {
   name: string;
   category: string;
   company: string;
-  fee_rate: number;
+  fee_rate: number | null;
   custody_fee: number | null;
   sales_service_fee: number | null;
   fee_source: string;
@@ -786,6 +786,7 @@ export interface FundItem {
   latest_nav: number | null;
   latest_cumulative_nav: number | null;
   nav_basis: string;
+  is_custom?: boolean;
   metrics: FundMetrics;
   nav_series: FundNavPoint[];
 }
@@ -808,8 +809,45 @@ export interface FundsOverview {
   demo_count: number;
   stale_count: number;
   data_as_of: string | null;
+  my_fund_codes: string[];
   updated_at: string;
   disclaimer: string;
+}
+
+export interface FundSearchItem {
+  code: string;
+  symbol: string;
+  name: string;
+  type: string | null;
+  company: string | null;
+  manager: string | null;
+  nav: number | null;
+  nav_date: string | null;
+  is_catalog: boolean;
+  is_custom: boolean;
+  is_etf: boolean;
+  source: string;
+  is_demo: boolean;
+}
+
+export interface FundSearchResponse {
+  q: string;
+  items: FundSearchItem[];
+  remote_available: boolean;
+  source: string;
+  source_label: string;
+  is_demo: boolean;
+  note: string;
+}
+
+export interface FundMyResponse {
+  added?: boolean;
+  removed?: boolean;
+  code: string;
+  name?: string;
+  category?: string;
+  is_demo?: boolean;
+  note?: string;
 }
 
 export interface EtfProfileInfo {
@@ -1038,6 +1076,63 @@ export interface FundStyleBox {
   reason: string | null;
 }
 
+export interface FundManagerProfileItem {
+  name: string;
+  work_time: string | null;
+  fund_size: string | null;
+  profit_categories: string[];
+  profit_values: (number | null)[];
+  profit_date: string | null;
+}
+
+export interface FundManagerProfilesBlock {
+  available: boolean;
+  items: FundManagerProfileItem[];
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  stale: boolean;
+  reason: string | null;
+  note: string;
+}
+
+export interface FundManagerHistoryItem {
+  start_date: string;
+  end_date: string | null;
+  is_current: boolean;
+  managers: string[];
+  tenure_text: string | null;
+  return_pct: number | null;
+}
+
+export interface FundManagerHistoryBlock {
+  available: boolean;
+  items: FundManagerHistoryItem[];
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  stale: boolean;
+  reason: string | null;
+  caveats: string[];
+}
+
+export interface FundScaleHistoryItem {
+  date: string;
+  aum_yi: number | null;
+  mom: string | null;
+}
+
+export interface FundScaleHistoryBlock {
+  available: boolean;
+  items: FundScaleHistoryItem[];
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  stale: boolean;
+  reason: string | null;
+  note: string;
+}
+
 export interface FundPeerRank {
   rank: number;
   total: number;
@@ -1093,8 +1188,33 @@ export interface FundResearchResponse {
   risk_stats: FundRiskStats;
   rating_explanation: FundRatingExplanation;
   style_box: FundStyleBox;
+  manager_profiles: FundManagerProfilesBlock;
+  manager_history: FundManagerHistoryBlock;
+  scale_history: FundScaleHistoryBlock;
   peers: FundPeers;
   data_notes: string[];
+  caveats: string[];
+  disclaimer: string;
+}
+
+export interface FundCompareItem {
+  fund: FundResearchSummary;
+  risk_stats: FundRiskStats;
+  rating_explanation: FundRatingExplanation;
+  style_box: FundStyleBox;
+  manager_profiles: FundManagerProfilesBlock;
+  manager_history: FundManagerHistoryBlock;
+  scale_history: FundScaleHistoryBlock;
+  is_demo: boolean;
+  stale: boolean;
+}
+
+export interface FundCompareResponse {
+  codes: string[];
+  items: FundCompareItem[];
+  generated_at: string;
+  is_demo: boolean;
+  stale: boolean;
   caveats: string[];
   disclaimer: string;
 }
@@ -2185,6 +2305,8 @@ export interface SystemStatus {
     refresh_needed?: boolean;
     warning?: string | null;
     refresh_command?: string;
+    provisional_years?: number[];
+    provisional_source?: string;
   };
   source_policy: string;
   read_only: boolean;
@@ -2825,4 +2947,179 @@ export interface DiagnosticsExportResponse {
     experiments: number;
   };
   privacy_note: string;
+}
+
+
+// ---------------------------------------------------------------------------
+// AI assistant / MCP (PLT-006)
+// ---------------------------------------------------------------------------
+
+export interface AiProfile {
+  id: string;
+  name: string;
+  base_url: string;
+  model: string;
+  has_api_key: boolean;
+  api_key_hint: string | null;
+  temperature: number;
+  max_tokens: number | null;
+  context_window: number;
+  last_models: string[];
+  last_checked_at: string | null;
+  last_error: string | null;
+  configured: boolean;
+  is_active: boolean;
+}
+
+export interface AiConfigStatus {
+  tools_count: number;
+  skills_count: number;
+  sessions_count: number;
+  last_model_error: string | null;
+  last_model_ok_at: string | null;
+  read_only: boolean;
+}
+
+export interface AiConfigResponse {
+  version: number;
+  active_profile_id: string;
+  profiles: AiProfile[];
+  max_steps: number;
+  disabled_skills: string[];
+  updated_at: string;
+  defaults: { base_url: string; temperature: number; max_steps: number };
+  note: string;
+  status: AiConfigStatus;
+}
+
+export interface AiModelInfo {
+  id: string;
+  owned_by?: string | null;
+}
+
+export interface AiDiscoverResponse {
+  base_url: string;
+  models: AiModelInfo[];
+  count: number;
+  saved: boolean;
+  message: string;
+}
+
+export interface AiSkillInfo {
+  name: string;
+  description: string;
+  builtin: boolean;
+  enabled: boolean;
+  source: 'builtin' | 'custom' | string;
+}
+
+export interface AiSkillsResponse {
+  items: AiSkillInfo[];
+  builtin_count: number;
+  custom_count: number;
+  enabled_count: number;
+  directories: { user: string };
+  note: string;
+}
+
+export interface AiSkillDetail extends Omit<AiSkillInfo, 'source'> {
+  body: string;
+}
+
+export interface AiSkillImportResponse {
+  imported: boolean;
+  name: string;
+  description?: string;
+  builtin: boolean;
+  enabled: boolean;
+  files: number;
+  skills: AiSkillsResponse;
+}
+
+export interface AiSkillToggleResponse {
+  name: string;
+  enabled: boolean;
+  skills: AiSkillsResponse;
+}
+
+export interface AiToolInfo {
+  name: string;
+  description: string;
+  domain: string;
+  risk: string;
+  read_only: boolean;
+  parameters: Record<string, unknown>;
+}
+
+export interface AiToolsResponse {
+  items: AiToolInfo[];
+  count: number;
+  domains: Record<string, number>;
+  read_only: boolean;
+  note: string;
+}
+
+export interface AiMcpInfo {
+  protocol: string;
+  transport: string;
+  endpoint: string;
+  root_endpoint: string;
+  tools_count: number;
+  resources: { docs: number; skills: number; total: number };
+  sample_config: { mcpServers: Record<string, { type: string; url: string }> };
+  note: string;
+}
+
+export interface AiSessionSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+  model: string;
+  profile_id: string;
+  preview: string;
+}
+
+export interface AiSessionListResponse {
+  items: AiSessionSummary[];
+  total: number;
+}
+
+export interface AiToolCall {
+  id: string;
+  type: string;
+  function: { name: string; arguments: string };
+}
+
+export interface AiSource {
+  tool?: string;
+  tools?: string[];
+  source?: string | null;
+  source_label: string;
+  is_demo: boolean;
+  stale: boolean;
+  as_of?: string | null;
+}
+
+export interface AiMessage {
+  id?: string;
+  role: 'user' | 'assistant' | 'tool';
+  content: string;
+  created_at?: string;
+  tool_calls?: AiToolCall[];
+  tool_call_id?: string;
+  name?: string;
+  sources?: AiSource[];
+  meta?: Record<string, unknown> | null;
+}
+
+export interface AiSessionDetail {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  profile_id: string;
+  model: string;
+  messages: AiMessage[];
 }

@@ -318,7 +318,7 @@ export function DailyPage({ tab = 'review', symbol }: DailyPageProps) {
       setDateInput(response.date);
       if (!preserveNotes) setMyNotes('');
       setDirty(true);
-      setInfo('已生成最新草稿：自动章节已更新；「我的记录 / 明日关注」保持不变。核对后记得点击「保存复盘」。');
+      setInfo('草稿已更新；手写记录保持不变。');
     } catch (err) {
       if (!aliveRef.current || seq !== requestSeq.current) return;
       setError(err instanceof Error ? err.message : String(err));
@@ -398,7 +398,7 @@ export function DailyPage({ tab = 'review', symbol }: DailyPageProps) {
         prev ? { ...prev, saved_at: response.saved_at, markdown, auto_markdown: auto } : prev,
       );
       setDirty(false);
-      setInfo(`已保存到本机：data/daily/reviews/${response.date}.json 与 .md（${fmtDateTime(response.saved_at)}）。`);
+      setInfo(`已保存 ${response.date} 复盘（${fmtDateTime(response.saved_at)}）。`);
       await loadHistory();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -410,7 +410,7 @@ export function DailyPage({ tab = 'review', symbol }: DailyPageProps) {
   async function handleDelete(date: string) {
     if (deletingDate) return;
     const confirmed = window.confirm(
-      `确定删除 ${date} 的已保存复盘吗？将同时删除本机 data/daily/reviews/${date}.json 与 ${date}.md，且不可恢复。`,
+      `确定删除 ${date} 的已保存复盘吗？删除后不可恢复。`,
     );
     if (!confirmed) return;
     setDeletingDate(date);
@@ -436,10 +436,10 @@ export function DailyPage({ tab = 'review', symbol }: DailyPageProps) {
     const ok = await copyTextToClipboard(finalMarkdown);
     if (ok) {
       setCopied(true);
-      setInfo('已复制完整 Markdown（自动章节 + 我的记录）。');
+      setInfo('已复制完整 Markdown。');
       window.setTimeout(() => setCopied(false), 2000);
     } else {
-      setError('复制失败，请展开「查看完整 Markdown」手动复制。');
+      setError('复制失败，请展开「查看完整 Markdown」后手动复制。');
     }
   }
 
@@ -666,7 +666,7 @@ export function DailyPage({ tab = 'review', symbol }: DailyPageProps) {
               <div className="daily-sections">
                 {orderedSections.length === 0 && (
                   <div className="panel">
-                    <EmptyState message="该复盘没有结构化章节（仅保存了 Markdown），请查看下方完整 Markdown 或重新生成草稿。" />
+                    <EmptyState message="该复盘仅保存了 Markdown，请在下方查看。" />
                   </div>
                 )}
                 {orderedSections.map((section) => (
@@ -679,7 +679,7 @@ export function DailyPage({ tab = 'review', symbol }: DailyPageProps) {
                   <div>
                     <h3>我的记录 / 明日关注</h3>
                     <p className="muted small-text">
-                      手写内容独立保存；点击「生成/刷新草稿」只更新自动章节，不会覆盖这里。保存时与自动章节合并为一份完整 Markdown（不写买卖指令，不预测涨跌）。
+                      手写内容独立保存；「生成/刷新草稿」只更新自动章节。保存时合并为完整 Markdown。
                     </p>
                   </div>
                   <span className="muted small-text num">{myNotes.length} 字</span>
@@ -689,14 +689,14 @@ export function DailyPage({ tab = 'review', symbol }: DailyPageProps) {
                   rows={8}
                   value={myNotes}
                   aria-label="我的记录与明日关注"
-                  placeholder="例如：今天观察到了什么？你的判断依据是什么？有没有冲动交易/追涨的念头？明天想继续研究什么？（仅用于个人学习复盘）"
+                  placeholder="记录今日观察、判断依据、复盘与明日关注（仅用于个人学习复盘）"
                   onChange={(event) => {
                     setMyNotes(event.target.value);
                     setDirty(true);
                   }}
                 />
                 <details className="daily-final-preview">
-                  <summary>查看完整 Markdown（自动章节 + 我的记录，保存 / 复制 / 导出的内容）</summary>
+                  <summary>查看完整 Markdown</summary>
                   <pre>{finalMarkdown}</pre>
                 </details>
                 <div className="daily-notes-actions">
@@ -772,18 +772,18 @@ export function DailyPage({ tab = 'review', symbol }: DailyPageProps) {
               </p>
             )}
             <p className="muted small-text daily-history-path">
-              保存位置：本机 <code>data/daily/reviews/</code>（YYYY-MM-DD.json 与 .md）；不上传、不接入券商。
+              复盘仅保存在本机，不上传、不接入券商。
             </p>
           </section>
 
           <section className="panel daily-tips">
             <h3>使用说明</h3>
             <ul>
-              <li>默认日期为最近交易日；周末或节假日自动落到上一交易日。草稿始终基于当前最新快照，不回溯历史某日数据（若手动选择旧日期会标注）。</li>
-              <li>每一节都有来源、时间与是否演示标记；某节不可用时显示原因，不补 0、不悄悄省略。</li>
-              <li>预警触发章节来自「预警中心」触发日志；若尚无规则或未触发，会明确显示占位/暂无，不生成模拟预警、虚构公告或社区情绪。</li>
-              <li>「实验档案与学习」展示最近 5 条实验档案；学习进度（第一周任务、自测自评、概念/章节已读）保存在学习中心与本机后端 <code>data/daily/learning_progress.json</code>。</li>
-              <li>本页仅用于学习复盘，不构成投资建议，不预测涨跌；演示数据不得用于任何真实投资决策。</li>
+              <li>默认日期为最近交易日；周末或节假日使用上一交易日。草稿基于当前最新快照，不回溯历史数据。</li>
+              <li>各章节标注来源、时间与是否演示；不可用时说明原因。</li>
+              <li>预警章节来自「预警中心」触发日志；没有规则或触发时显示为空。</li>
+              <li>「实验档案与学习」展示最近 5 条实验档案，学习进度与学习中心同步并保存在本机。</li>
+              <li>本页仅用于学习复盘，不构成投资建议，不预测涨跌。</li>
             </ul>
             <div className="daily-tips-links">
               <GlossaryLink id="daily-review" label="每日复盘草稿" />

@@ -1,12 +1,24 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from typing import Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Body, Query, Request, Response
+from fastapi.responses import StreamingResponse
 
 from .config import APP_NAME, APP_VERSION
 from .providers import iso_now
 from .schemas import (
+    AiChatRequest,
+    AiConfigUpdateRequest,
+    AiDiscoverRequest,
+    AiProfileCreateRequest,
+    AiProfileUpdateRequest,
+    AiSessionCreateRequest,
+    AiSessionRenameRequest,
+    AiSkillImportRequest,
+    AiSkillToggleRequest,
     AlertRuleRequest,
     AlertRuleUpdateRequest,
     AlertSettingsRequest,
@@ -26,6 +38,8 @@ from .schemas import (
     FactorCorrelationRequest,
     FactorTestRequest,
     FinancialBuildRequest,
+    FundCompareRequest,
+    FundMyRequest,
     LabAttributionRequest,
     LabCompareRequest,
     ResearchDatasetBuildRequest,
@@ -290,9 +304,29 @@ async def funds_overview(request: Request) -> dict:
     return await asyncio.to_thread(_services(request).funds.overview)
 
 
+@router.get("/funds/search")
+async def funds_search(request: Request, q: str = "", limit: int = 10) -> dict:
+    return await asyncio.to_thread(_services(request).funds.search_funds, q, limit)
+
+
+@router.post("/funds/my")
+async def funds_add_my(request: Request, payload: FundMyRequest) -> dict:
+    return await asyncio.to_thread(_services(request).funds.add_my_fund, payload.code)
+
+
+@router.delete("/funds/my/{code}")
+async def funds_remove_my(request: Request, code: str) -> dict:
+    return await asyncio.to_thread(_services(request).funds.remove_my_fund, code)
+
+
 @router.get("/funds/{code}/research")
 async def fund_research(request: Request, code: str) -> dict:
     return await asyncio.to_thread(_services(request).fund_research.research, code)
+
+
+@router.post("/funds/compare")
+async def funds_compare(request: Request, payload: FundCompareRequest) -> dict:
+    return await asyncio.to_thread(_services(request).fund_research.compare, payload.codes)
 
 
 @router.post("/lab/compare")
@@ -727,6 +761,153 @@ async def daily_backup_export(request: Request, include_experiments: bool = Fals
 @router.post("/daily/backup/import")
 async def daily_backup_import(request: Request, payload: BackupImportRequest) -> dict:
     return await asyncio.to_thread(_services(request).backup.import_data, payload)
+
+
+# ---------------------------------------------------------------------------
+# AI assistant / tools / skills / MCP (PLT-006)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/ai/config")
+async def ai_config(request: Request) -> dict:
+    return await asyncio.to_thread(_services(request).ai.get_config)
+
+
+@router.patch("/ai/config")
+async def ai_config_update(request: Request, payload: AiConfigUpdateRequest) -> dict:
+    return await asyncio.to_thread(
+        _services(request).ai.update_preferences, payload.model_dump(exclude_unset=True)
+    )
+
+
+@router.post("/ai/profiles")
+async def ai_profile_create(request: Request, payload: AiProfileCreateRequest) -> dict:
+    return await asyncio.to_thread(
+        _services(request).ai.create_profile, payload.model_dump()
+    )
+
+
+@router.put("/ai/profiles/{profile_id}")
+async def ai_profile_update(request: Request, profile_id: str, payload: AiProfileUpdateRequest) -> dict:
+    return await asyncio.to_thread(
+        _services(request).ai.update_profile, profile_id, payload.model_dump(exclude_unset=True)
+    )
+
+
+@router.delete("/ai/profiles/{profile_id}")
+async def ai_profile_delete(request: Request, profile_id: str) -> dict:
+    return await asyncio.to_thread(_services(request).ai.delete_profile, profile_id)
+
+
+@router.post("/ai/models/discover")
+async def ai_models_discover(request: Request, payload: AiDiscoverRequest) -> dict:
+    return await _services(request).ai.discover_models(payload.model_dump())
+
+
+@router.get("/ai/skills")
+async def ai_skills(request: Request) -> dict:
+    return await asyncio.to_thread(_services(request).ai.list_skills)
+
+
+@router.post("/ai/skills/import")
+async def ai_skill_import(request: Request, payload: AiSkillImportRequest) -> dict:
+    return await asyncio.to_thread(
+        _services(request).ai.import_skill, payload.filename, payload.content_base64
+    )
+
+
+@router.get("/ai/skills/{name}")
+async def ai_skill_get(request: Request, name: str) -> dict:
+    return await asyncio.to_thread(_services(request).ai.get_skill, name)
+
+
+@router.patch("/ai/skills/{name}")
+async def ai_skill_toggle(request: Request, name: str, payload: AiSkillToggleRequest) -> dict:
+    return await asyncio.to_thread(
+        _services(request).ai.toggle_skill, name, payload.enabled
+    )
+
+
+@router.delete("/ai/skills/{name}")
+async def ai_skill_delete(request: Request, name: str) -> dict:
+    return await asyncio.to_thread(_services(request).ai.delete_skill, name)
+
+
+@router.get("/ai/tools")
+async def ai_tools(request: Request) -> dict:
+    return await asyncio.to_thread(_services(request).ai.list_tools)
+
+
+@router.get("/ai/mcp/info")
+async def ai_mcp_info(request: Request) -> dict:
+    base = str(request.base_url).rstrip("/")
+    return await asyncio.to_thread(_services(request).ai.mcp_info, base)
+
+
+@router.get("/ai/sessions")
+async def ai_sessions(request: Request, limit: int = 30) -> dict:
+    return await asyncio.to_thread(_services(request).ai.list_sessions, limit)
+
+
+@router.post("/ai/sessions")
+async def ai_session_create(request: Request, payload: AiSessionCreateRequest) -> dict:
+    return await asyncio.to_thread(_services(request).ai.create_session, payload.title)
+
+
+@router.get("/ai/sessions/{session_id}")
+async def ai_session_get(request: Request, session_id: str) -> dict:
+    return await asyncio.to_thread(_services(request).ai.get_session, session_id)
+
+
+@router.patch("/ai/sessions/{session_id}")
+async def ai_session_rename(request: Request, session_id: str, payload: AiSessionRenameRequest) -> dict:
+    return await asyncio.to_thread(
+        _services(request).ai.rename_session, session_id, payload.title
+    )
+
+
+@router.delete("/ai/sessions/{session_id}")
+async def ai_session_delete(request: Request, session_id: str) -> dict:
+    return await asyncio.to_thread(_services(request).ai.delete_session, session_id)
+
+
+@router.post("/ai/chat")
+async def ai_chat(request: Request, payload: AiChatRequest):
+    services = _services(request)
+    prepared = await asyncio.to_thread(services.ai.prepare_chat, payload)
+    if not payload.stream:
+        return await services.ai.chat_collect(prepared)
+
+    async def event_stream():
+        try:
+            async for event in services.ai.chat_stream(prepared):
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        except asyncio.CancelledError:
+            raise
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+async def handle_mcp_request(request: Request, payload: Any) -> Any:
+    services = _services(request)
+    base = str(request.base_url).rstrip("/")
+    result = await services.ai.mcp_handle(payload, base)
+    if result is None:
+        return Response(status_code=202)
+    return result
+
+
+@router.post("/mcp")
+async def ai_mcp(request: Request, payload: Any = Body(...)) -> Any:
+    return await handle_mcp_request(request, payload)
 
 
 @router.get("/docs")

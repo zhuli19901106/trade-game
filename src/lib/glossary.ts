@@ -31,11 +31,11 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     short: '按北京时间判断当前处于未开盘、集合竞价、交易中、午间休市还是已收盘，并给出最近交易日。',
     detail: [
       'A 股常规交易时段：09:15–09:30 集合竞价，09:30–11:30 与 13:00–15:00 连续竞价，周末与法定节假日休市。板块页/自选/全景页顶部与数据时间均以该状态为准。',
-      '交易日历内置 2018-01-01 ~ 2026-12-31 的 A 股交易日（含春节/国庆等法定节假日休市，来源 AkShare/Sina 交易日历，随应用打包、不联网更新）；超出范围或文件缺失时退回工作日近似并在 `calendar.covered` / `calendar.note` 标明。休市与周末展示最近交易日的收盘数据；港股交易时段为 09:30–12:00、13:00–16:00，北京时间与 A 股同步（港股节假日需以港交所日历为准，当前仍按工作日近似）。',
+      '交易日历内置 2018-01-01 ~ 2027-12-31 的 A 股交易日（含春节、国庆等法定节假日休市；2027 年为按国务院放假通知推导的暂定安排，待交易所公告确认）；超出范围或文件缺失时按工作日估算，并在 `calendar.covered` / `calendar.note` 标明。休市与周末展示最近交易日的收盘数据；港股交易时段为 09:30–12:00、13:00–16:00，北京时间与 A 股同步（港股节假日需以港交所日历为准，当前仍按工作日近似）。',
     ],
     source: '后端 `realtime.get_market_status` / `latest_trade_date` 结合 `trading_calendar.py` 与内置 `data/cn_trade_dates.json`（`scripts/build_cn_trade_calendar.py` 可年度更新）；`GET /api/market/status` 返回 `is_trade_day` 与 `calendar` 元数据。',
     caveats: [
-      '内置日历仅覆盖 2018–2026（Settings 在覆盖截止前 31 天内显示黄色更新提醒）；2027 起需在交易所公布新一年休市安排后运行 `scripts/build_cn_trade_calendar.py --end 2027-12-31` 更新日历文件，否则超出范围按工作日近似（会标注 `covered=false`）；2026-12-21 探测 AkShare/Sina 尚未发布 2027 数据。',
+      '内置日历覆盖 2018–2027（覆盖截止前 31 天内在设置页提示更新）；2027 年为暂定安排，待交易所公布新一年休市安排后替换为官方数据，否则跨年后超出范围将按工作日估算（会标注 `covered=false`）。',
       '预警自动轮询与休市展示已按该日历判断 A 股交易日：节假日不会误判为交易时段；港股/海外节假日不在本日历范围。',
       '状态只用于解释数据时效与是否允许自动评估，不用于判断是否应该交易。',
     ],
@@ -301,7 +301,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     caveats: [
       '周/月线的“涨跌幅/区间统计”与复权口径相关，短区间或高分红标的前后复权可能差异明显。',
       '不同数据源的复权因子算法可能略有差异；严格回测应关注因子时点与未来函数风险。',
-      '港股“不复权”日线腾讯不提供成交额，区间日均成交额显示 —，不补 0。',
+      '港股“不复权”日线腾讯不提供成交额，区间日均成交额显示 —，不以 0 代替。',
     ],
     docSlug: '02-kline-and-adjust',
     docTitle: '读懂 K 线与复权',
@@ -544,11 +544,11 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     short: 'ETF 同时有二级市场价格和基金份额参考净值（IOPV）；价格高于/低于 IOPV 即溢价/折价。跟踪误差衡量基金净值收益与跟踪指数收益之差的波动。',
     detail: [
       'ETF 折溢价率 = 二级市场价格 ÷ IOPV − 1；正值为溢价、负值为折价。Trade Game 的 IOPV/折溢价来自腾讯行情（字段 77/78），为盘中估算/收盘快照，不是基金公司官方净值；IOPV 不可用时退回到最新披露单位净值（日频、滞后）。',
-      '跟踪误差的简化口径：基金累计净值日收益与跟踪指数价格日收益之差的标准差年化（×√252）；跟踪偏离 = 区间基金累计收益 − 指数收益。累计净值经分红/拆分调整但不是红利再投资复利，指数价格为不含股息的价格指数，因此结果会混入分红、汇率与费率差异。',
-      '当前覆盖 6 只权益指数 ETF（沪深300 / 中证500 / 创业板指 / 科创50 / 中证1000 / 上证红利）；债券（上证5年期国债指数）、黄金（黄金9999）与 QDII（纳斯达克100，需汇率调整）暂未接入对应指数日线，页面明确显示未计算原因。前十大持仓来自基金季报，披露滞后。',
+      '跟踪误差的简化口径：基金累计净值日收益与跟踪标的收盘价日收益之差的标准差年化（×√252）；跟踪偏离 = 区间基金累计收益 − 标的收益。累计净值经分红/拆分调整但不是红利再投资复利，指数价格为不含股息的价格指数，因此结果会混入分红、汇率与费率差异。',
+      '当前覆盖 6 只权益指数 ETF（沪深300 / 中证500 / 创业板指 / 科创50 / 中证1000 / 上证红利）与黄金 ETF 518880（东方财富 118.AU9999 黄金9999 现货日线，人民币计价；基金累计净值对现货收盘价，2026-12-22 实测 1y 跟踪误差 0.06%、3y 0.14%）；债券（上证5年期国债指数 000140，东财/新浪均无可用历史）与 QDII（纳斯达克100，基金基准为经汇率调整的总收益指数且存在时区/净值披露错位）暂未接入同口径序列，页面明确显示未计算原因。前十大持仓来自基金季报，披露滞后。',
     ],
     formula: '折溢价率 = 最新价 ÷ IOPV − 1；跟踪误差 ≈ std(基金累计净值日收益 − 指数日收益, ddof=1) × √252',
-    source: '折溢价/IOPV：腾讯行情；基金档案/费率/持仓/净值：东方财富公开基金接口；指数日线：东方财富 push2his；失败回退缓存或明确标注演示数据。',
+    source: '折溢价/IOPV：腾讯行情；基金档案/费率/持仓/净值：东方财富公开基金接口；指数/黄金现货日线：东方财富 push2his（权益指数 sh/sz 与 118.AU9999）；失败回退缓存或明确标注演示数据。',
     caveats: [
       'IOPV 是行情源估算，可能与基金公司官方净值或真实申赎清单净值不同；高溢价（尤其 QDII ETF）不代表无风险套利机会，受额度、流动性、时差与停牌影响。',
       '跟踪误差受股息处理、汇率、抽样复制、费率与申赎冲击影响，短窗口不稳定；跟踪误差小不代表未来一定紧跟，也不代表收益更高。',
@@ -836,7 +836,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     detail: [
       '退市、被合并、长期停牌或表现太差被调出指数的公司如果被排除在样本外，剩下的自然是“幸存者”，其历史平均收益会偏高。',
       '本软件用 BaoStock 历史指数成分快照（每约 60 个交易日）确定每个信号日的股票池，避免直接用今天的沪深300/中证500成分回看历史；但已完全退市、数据源不再提供日线的个股仍可能缺失，属于残余偏差。',
-      '抽样股票池（如 hs300_sample）只用于快速体验，不代表指数整体，更不能用于推断全市场规律。',
+      '抽样股票池（如 hs300_sample）仅用于流程教学，不代表指数整体，也不能用于推断全市场规律。',
     ],
     formula: '样本应包含每个历史时点“当时可投资”的全部成员，而不是“今天仍存在”的成员',
     source: '研究数据集构建（research/dataset.py）与 caveats。',
@@ -1031,7 +1031,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     detail: [
       '草稿接口 `GET /api/daily/review/draft?date=` 默认取最近交易日，每次生成使用**当前最新快照**，不回溯历史某日数据；若所选日期与最新数据交易日不同会明确标注。',
       '固定章节（sections）：`indices` 市场概览·指数快照、`breadth` 市场概览·广度与温度、`sectors` 板块主线、`moneyflow` 资金流（主力净流入·估算）、`watchlist` 自选与观察池、`alerts` 预警触发（读取本机预警规则与今日触发日志；尚未设置规则时显示引导说明）、`news` 公告与快讯、`experiments` 实验档案与学习。',
-      '每节带 `status`（`ok` / `partial` 部分降级 / `placeholder` 占位 / `unavailable` 不可用）与来源、时间、`is_demo`、`stale`；不可用时写明原因，不补 0、不悄悄省略。',
+      '每节带 `status`（`ok` / `partial` 部分降级 / `placeholder` 占位 / `unavailable` 不可用）与来源、时间、`is_demo`、`stale`；不可用时写明原因，不补零，也不省略说明。',
       '自动章节与「我的记录 / 明日关注」分开：点击「生成/刷新草稿」只更新自动章节，不覆盖手写记录；保存时合并为一份完整 Markdown。',
       '保存接口 `POST /api/daily/review/save` 写入 `data/daily/reviews/YYYY-MM-DD.json`（结构化：`markdown` / `auto_markdown` / `my_notes` / `sections` / `data_meta` / `caveats`）与同名 `.md`；支持历史列表、载入、复制、导出 `.md`、删除（二次确认）。',
       '预警触发章节读取「日常 → 预警中心」的本机规则与今日触发日志（尚无规则时显示引导）；快讯仅按自选名称/代码在最近 50 条 7×24 快讯中筛选、可能不完整；公告仅覆盖 A 股股票；重要性为关键词规则自动标注。',
@@ -1054,7 +1054,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     detail: [
       '规则字段：`name`、`enabled`、`scope`（`symbol` 指定标的 / `watchlist` 自选或分组）、`type`、`params`（数值阈值）、`cooldown_minutes`（1–1440；新公告 ≥ 60、快讯关键词 ≥ 5）、`note`、`created_at` / `updated_at`、`last_triggered_at` / `last_triggered_day`。',
       '支持类型：`price_above` / `price_below`（价格 ≥ / ≤ 阈值，港股按港元）、`pct_change_up` / `pct_change_down`（涨幅 ≥ / 跌幅达到阈值，单位百分点）、`amplitude_above`（振幅 ≥ 阈值）、`volume_ratio_above`（量比 ≥ 阈值）、`new_announcement`（作用域内 A 股新公告）、`news_keyword`（7×24 快讯标题/摘要/标签命中作用域内标的名称或代码，仅关键词匹配、可能不完整）。',
-      '振幅 / 量比字段若快照未提供，评估会跳过该标的并在跳过明细里写明原因，不伪造触发；新公告 / 快讯规则首次评估先建立基线，之后出现新条目才触发，避免一次性旧闻轰炸。',
+      '振幅 / 量比字段若快照未提供，评估会跳过该标的并在跳过明细里写明原因；新公告 / 快讯规则首次评估先建立基线，之后出现新条目才触发，避免首次评估集中提示历史条目。',
       '冷却：同一规则同一标的在 `cooldown_minutes` 内只记录一次；冷却状态与 `last_triggered_at` 持久化在 `data/daily/alerts.json`，应用重启不重置。触发日志保存在 `data/daily/alert_log.json`，最多保留最近 1000 条。',
       '评估：自动评估仅在你打开应用、页面可见且处于交易时段时每 25 秒运行一次（休市不自动评估）；可随时手动「立即评估」（休市用最近交易日快照并在结果中注明）。应用关闭后不会监控；可选桌面通知默认关闭，需要系统通知权限。',
       '每条日志包含规则名 / 类型、标的、触发原因、快照值（价格 / 涨跌幅 / 振幅 / 量比 / 阈值 / 公告标题等）、来源、是否演示、是否缓存 / 过期与数据时间；支持按规则筛选、全部标为已读与清空（二次确认）。',
@@ -1123,7 +1123,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
       '记录字段：`tasks [{id, done_at}]`（第一周 6 个任务 `week1-day1` ~ `week1-day6`）、`quizzes [{id, answer?, correct?, attempts, last_at}]`（题目 ID 形如 `章节slug#q1`，`correct` 为自评 true/false/null）、`concepts_read [glossary_id]`、`chapters_read [章节slug]`、`updated_at`。',
       '接口：`GET /api/daily/learning/progress`、`PATCH /api/daily/learning/progress`（局部更新；数组字段整体替换；服务层校验非法任务/题目 ID/超长答案等返回 400）；旧版本机 localStorage `tg.learn.progress.v1` 的章节已读标记会在首次加载时合并迁移到后端并移除旧键。',
       '章节阅读器底部会把「## 自测题」与「### 参考答案」解析为可作答题目：先写自己的答案并提交（记录作答次数）再核对参考答案，然后自评「答对 / 答错」；也可只查看参考答案不记录。概念词典每个词条可标记/取消已读。',
-      '学习中心总览显示四项进度百分比/计数及其分母（章节已读/课程总数、概念已读/词条总数、第一周任务/6、自测已作答题目数）；可一键清空全部学习进度（需确认）。',
+      '学习中心总览显示四项进度百分比/计数及其分母（章节已读/课程总数、概念已读/词条总数、第一周任务/6、自测已作答题目数）；可清空全部学习进度（需确认）。',
     ],
     source: '后端 `daily/learning.py`（`LearningService`）；本地文件 `data/daily/learning_progress.json`；前端 `LearnPage.tsx`、`LearningProgressPanel.tsx`、`ChapterQuiz.tsx`、`GlossaryView.tsx`。',
     caveats: [
@@ -1141,12 +1141,13 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     category: '数据与合规',
     short: '设置页「数据备份与恢复」：导出一个版本化 JSON 备份并在需要时以 merge（合并）或 replace（覆盖）方式导入；只读写本机文件，不上传、不包含真实账户/资金信息。',
     detail: [
-      '导出 `GET /api/daily/backup/export?include_experiments=false` → `{filename, content, counts, includes, size_bytes, exported_at, ...}`；备份 JSON `format=tradegame-backup`, `version=1`，包含 `watchlist`（自选与分组/备注/标签）、`alerts`（规则与 `desktop_notify` 设置）、`screener`（手动关注池与筛选方案）、`reviews`（已保存每日复盘 JSON）、`journal`（决策/研究日志条目）、`learning`（学习任务/自测记录/概念与章节已读）；勾选「同时导出实验室档案」时额外包含 `experiments` 记录。',
-      '导入 `POST /api/daily/backup/import` `{mode:"merge"|"replace", backup:{...}}`：先校验 format/version/sections（无效返回 400 且不触碰任何数据）；merge 保留现有数据，追加备份中的新条目，已存在的相同记录（同日期复盘、相同 ID 日志/方案/实验档案）跳过；replace 仅替换备份中出现的分区。',
+      '导出 `GET /api/daily/backup/export?include_experiments=false` → `{filename, content, counts, includes, size_bytes, exported_at, ...}`；备份 JSON `format=tradegame-backup`, `version=2`，包含 `watchlist`（自选与分组/备注/标签）、`alerts`（规则与 `desktop_notify` 设置）、`screener`（手动关注池与筛选方案）、`reviews`（已保存每日复盘 JSON）、`journal`（决策/研究日志条目）、`learning`（学习任务/自测记录/概念与章节已读）、`funds`（本机「我的基金」条目，`items` 数组）；勾选「同时导出实验室档案」时额外包含 `experiments` 记录。旧的 `version=1` 备份仍可导入（没有 `funds` 分区时不影响我的基金）。',
+      '导入 `POST /api/daily/backup/import` `{mode:"merge"|"replace", backup:{...}}`：先校验 format/version（1 或 2）/sections（无效返回 400 且不触碰任何数据）；按 watchlist→alerts→screener→reviews→journal→learning→funds→experiments 处理；merge 保留现有数据，追加备份中的新条目，已存在的相同记录（同日期复盘、相同 ID 日志/方案/实验档案、已在我的基金中的代码）跳过；replace 仅替换备份中出现的分区。',
+      '「我的基金」导入只做本地校验（6 位代码、名称、拒绝场内 ETF、样本基金不重复加入、最多 30 只），不触网；merge 不覆盖已有代码，replace 时若来件非空全部无效则保留原有列表。',
       '非法/无效条目（不存在的自选代码、未知预警类型或作用域失效、超过上限、非法日期、空标题/正文等）进入 `skipped [{section, item, reason}]`，其余有效条目照常导入；若 replace 的某分区全部条目无效，则保留原有该分区并给出提示，避免误清空。',
       '设置页在导入前展示文件名、大小、导出时间、各分区条目数与所选模式，覆盖模式二次确认并提示先备份；导入后展示已处理分区、导入后本机数据计数、警告与跳过明细。悬浮提示与词典链接见 `provenance`。',
     ],
-    source: '后端 `daily/backup.py`（`BackupService`；复用 `daily/learning.py`、`alerts.py`、`screener.py`、`review.py`、`journal.py` 与 `WatchlistService`）；前端 `src/components/settings/BackupPanel.tsx`（设置页 `#/settings`）。',
+    source: '后端 `daily/backup.py`（`BackupService`；复用 `daily/learning.py`、`alerts.py`、`screener.py`、`review.py`、`journal.py`、`FundService` 与 `WatchlistService`）；前端 `src/components/settings/BackupPanel.tsx`（设置页 `#/settings`）。',
     caveats: [
       '仅覆盖学习/研究数据，不包含行情缓存（可重新抓取）、券商账户或真实资金信息——本软件不存在此类数据。',
       'replace 会替换备份中出现的分区并清除其中未被备份收录的条目；导入前请确认核对信息并保留当前备份。',

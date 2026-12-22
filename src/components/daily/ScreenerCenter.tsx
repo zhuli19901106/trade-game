@@ -425,7 +425,7 @@ export function ScreenerCenter() {
 
       <div className="banner banner-warn compact-banner screener-disclaimer">
         <span>
-          <strong>筛选线索，不是推荐：</strong>只在你选择的候选池内按条件筛选，不覆盖全市场，未做历史收益外推，不构成任何买卖建议。缺失字段或没有行情的标的进入「跳过明细」，不会默认命中。
+          <strong>筛选说明：</strong>仅在所选候选池内按条件筛选，不覆盖全市场，不构成买卖建议。缺失字段或无行情的标的列入「跳过明细」，不会默认命中。
         </span>
       </div>
 
@@ -651,7 +651,7 @@ export function ScreenerCenter() {
                 </div>
               )}
               {result.items.length === 0 ? (
-                <EmptyState message="没有命中条件的标的。可调整条件、阈值或候选池后重试；字段缺失/无行情的标的会进入下方跳过明细，而不是命中或未命中。" />
+                <EmptyState message="没有符合条件的标的，可调整条件、阈值或候选池。" />
               ) : (
                 <div className="screener-table-wrap">
                   <table className="data-table compact-table screener-result-table">
@@ -810,7 +810,7 @@ export function ScreenerCenter() {
                 ))}
               </div>
             ) : (
-              <p className="muted small-text">关注池为空。可用上方搜索添加不超过 {maxPool} 只标的；保存于本机 data/daily/screener_pool.json。</p>
+              <p className="muted small-text">关注池为空，可通过上方搜索添加最多 {maxPool} 只标的。</p>
             )}
             {pool && pool.items.length > 0 && (
               <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void clearPool()}>
@@ -875,7 +875,7 @@ export function ScreenerCenter() {
                 ))}
               </div>
             ) : (
-              <p className="muted small-text">还没有保存的筛选方案（最多 {meta?.limits.max_presets ?? 30} 个）。设置条件与排序后可保存，下次一键载入。</p>
+              <p className="muted small-text">暂无已保存方案（最多 {meta?.limits.max_presets ?? 30} 个）。设置条件与排序后可保存。</p>
             )}
           </section>
 

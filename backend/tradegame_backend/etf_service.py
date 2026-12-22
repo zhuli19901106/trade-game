@@ -24,6 +24,7 @@ from .errors import NotFoundError, ServiceError
 from .etf_data import (
     INDEX_MAP,
     TRACKING_CAVEATS,
+    TRACKING_CAVEATS_COMMODITY,
     TRACKING_METHOD,
     TRACKING_SKIP_REASONS,
     EastmoneyEtfProvider,
@@ -36,7 +37,7 @@ ETF_CAVEATS = [
     "IOPV 为行情源估算的基金份额参考净值，并非基金公司官方净值；折溢价率 = 最新价 ÷ IOPV − 1，收盘后为最后快照，盘中会随价格与估算净值变化。",
     "高折溢价可能由流动性、申赎限制、QDII 额度与时差等因素造成，不代表无风险套利机会；ETF 价格仍可能大幅波动。",
     "前十大持仓来自基金定期报告（季报），披露滞后，不代表当前实时持仓；权重为占基金资产净值比例。",
-    "跟踪误差为简化历史统计（基金累计净值 vs 跟踪指数收盘价），未计股息再投资、汇率、费用细节，不代表未来；债券/黄金/QDII 等未覆盖指数日线的标的暂不计算。",
+    "跟踪误差为简化历史统计（基金累计净值 vs 跟踪指数/黄金现货收盘价），未计股息再投资、汇率、费用细节，不代表未来；债券/QDII 等未覆盖同口径序列的标的暂不计算并显示原因。",
     "管理费/托管费/销售服务费等以基金合同与最新公告为准；本页仅用于学习研究，不构成投资建议。",
 ]
 
@@ -251,6 +252,9 @@ class EtfService:
             )
             return base
         index_symbol, index_short, _ = mapping
+        commodity = index_symbol.startswith("118.")
+        if commodity:
+            base["caveats"] = list(TRACKING_CAVEATS_COMMODITY)
         try:
             raw_index, index_stale = self._index_for(index_symbol)
         except Exception as exc:  # noqa: BLE001 - optional statistic
@@ -277,7 +281,11 @@ class EtfService:
                 "windows": windows,
                 "reason": None if available else "共同交易日不足，暂无法计算跟踪误差。",
                 "source": "eastmoney_index",
-                "source_label": "东方财富（指数日线）",
+                "source_label": (
+                    "东方财富（黄金现货 Au9999 日线）"
+                    if commodity
+                    else "东方财富（指数日线）"
+                ),
                 "stale": bool(index_stale),
             }
         )
@@ -549,7 +557,12 @@ class EtfService:
                 "windows": windows,
                 "reason": None,
                 "method": TRACKING_METHOD,
-                "caveats": TRACKING_CAVEATS + ["当前为演示数据：跟踪误差为程序模拟，仅用于界面演示。"],
+                "caveats": (
+                    TRACKING_CAVEATS_COMMODITY
+                    if mapping[0].startswith("118.")
+                    else TRACKING_CAVEATS
+                )
+                + ["当前为演示数据：跟踪误差为程序模拟，仅用于界面演示。"],
                 "source": "demo",
                 "source_label": "演示数据",
                 "is_demo": True,

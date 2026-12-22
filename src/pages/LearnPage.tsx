@@ -79,7 +79,7 @@ const LEARNING_STAGES: StageDef[] = [
     key: 'foundation',
     index: '阶段一',
     title: '入门与市场规则',
-    description: '先弄清软件怎么用、市场里有哪些品种，以及交易制度如何影响你的每一笔成交假设。',
+    description: '了解软件操作、市场品种与交易制度对成交假设的影响。',
     slugs: ['00-start-here', '01-market-and-rules'],
   },
   {
@@ -107,7 +107,7 @@ const LEARNING_STAGES: StageDef[] = [
     key: 'extend',
     index: '选读',
     title: '拓展：期货与期权',
-    description: '了解保证金、基差、展期与期权 Greeks 的基本机制和风险边界——知道它们是什么，也知道为什么暂不纳入本项目回测。',
+    description: '了解保证金、基差、展期与期权 Greeks 的基本机制和风险边界；衍生品数据与回测暂未接入。',
     slugs: ['07-futures-and-options'],
   },
 ];
@@ -362,7 +362,7 @@ function LearnCatalog({
           <h2>一套课程，一个知识库，一条从“看得懂”到“验得清”的学习路径</h2>
           <p>
             学习中心把{'\u300c'}基础课程{'\u300d'}、{'\u300c'}经典专著研读{'\u300d'}与{'\u300c'}概念词典{'\u300d'}放在同一个入口：
-            基础课程从软件操作讲起，经典研读顺着 Luenberger《投资科学》与 Hull《期权、期货及其他衍生品》的脉络系统展开；每讲给出学习目标、核心概念、动手练习与自测题，遇到不熟悉的指标、公式或数据口径，可直接在同一页切换到概念词典查阅定义、来源与局限。
+            基础课程从软件操作讲起，经典研读沿 Luenberger《投资科学》与 Hull《期权、期货及其他衍生品》展开；每讲包含学习目标、核心概念、动手练习与自测题，可在同一页切换到概念词典查阅定义、来源与局限。
           </p>
           <div className="learn-hero-actions">
             {nextDoc && (
@@ -402,7 +402,7 @@ function LearnCatalog({
             <span style={{ width: `${percent}%` }} />
           </div>
           <span className="muted small-text">
-            已读 {readSlugs.filter((slug) => docList.some((doc) => doc.slug === slug)).length} / {docList.length || 22} 章（进度保存在本机后端，刷新保留）
+            已读 {readSlugs.filter((slug) => docList.some((doc) => doc.slug === slug)).length} / {docList.length || 22} 章（进度保存在本机）
           </span>
         </div>
       </section>
@@ -427,7 +427,7 @@ function LearnCatalog({
               <div>
                 <h2>学习路径</h2>
                 <p className="muted">
-                  建议按阶段顺序阅读：先弄清规则与工具，再学度量与配置，最后进入回测、数据方法与实验记录；标记“已读”仅代表你完成阅读，不代表掌握，请配合自测题与动手步骤检验。
+                  建议按阶段顺序阅读：先了解规则与工具，再学习度量与配置，最后进入回测、数据方法与实验记录；已读标记仅表示完成阅读，不代表掌握，请结合自测题与动手步骤检验。
                 </p>
               </div>
             </div>
@@ -526,7 +526,7 @@ function LearnCatalog({
                 </li>
                 <li>
                   <strong>遇到陌生指标，就地查概念词典。</strong>
-                  课程里的术语与顶部「概念词典」使用同一套口径；各数据面板标题旁的 <code>?</code> 与文中的概念链接也会把你带到对应词条（定义、公式、来源与局限）。
+                  课程术语与「概念词典」使用同一口径；数据面板标题旁的 <code>?</code> 与文中概念链接可跳转到对应词条（定义、公式、来源与局限）。
                 </li>
                 <li>
                   <strong>自测题先写答案再看参考答案。</strong>
@@ -716,7 +716,7 @@ function LearnReader({
             ) : (
               <>
                 <Circle size={16} />
-                <span>读完本章并完成动手步骤与自测题后，可标记为已读（保存在本机后端 data/daily/learning_progress.json，仅用于跟踪学习进度）。</span>
+                <span>读完本章并完成动手步骤与自测题后，可标记为已读（仅保存在本机，用于跟踪学习进度）。</span>
               </>
             )}
           </div>
@@ -807,7 +807,7 @@ export function LearnPage({ slug, view, glossaryId }: LearnPageProps) {
       setProgressError(null);
     } catch (err) {
       setProgressError(
-        `学习进度读写失败：${err instanceof Error ? err.message : String(err)}。已临时使用本机旧进度标记；新修改可能无法保存。`,
+        `学习进度保存失败：${err instanceof Error ? err.message : String(err)}。当前修改可能无法保存。`,
       );
     } finally {
       setProgressLoading(false);

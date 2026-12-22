@@ -25,8 +25,10 @@ def test_bundled_cn_trade_calendar_holidays_and_fallback():
     meta = calendar_meta()
     assert meta["available"] is True
     assert "AkShare" in CALENDAR_SOURCE or "Sina" in CALENDAR_SOURCE
-    assert CALENDAR_START == "2018-01-01" and CALENDAR_END == "2026-12-31"
-    assert CALENDAR_LAST_TRADE_DATE == "2026-12-31"
+    assert CALENDAR_START == "2018-01-01" and CALENDAR_END == "2027-12-31"
+    assert CALENDAR_LAST_TRADE_DATE == "2027-12-31"
+    assert meta["provisional_years"] == [2027]
+    assert "2027" in meta["provisional_source"]
     assert is_calendar_known(date(2026, 12, 21)) is True
 
     # 2026 National Day closure: Thu 10-01, Fri 10-02, Mon 10-05..Wed 10-07.
@@ -42,15 +44,31 @@ def test_bundled_cn_trade_calendar_holidays_and_fallback():
     assert previous_trade_day(date(2026, 10, 1)) == date(2026, 9, 30)
     assert previous_trade_day(date(2026, 10, 8)) == date(2026, 10, 8)
 
+    # 2027 provisional schedule from the State Council holiday notice:
+    # New Year (Fri 01-01), Spring Festival (02-05..02-12 weekdays), National Day.
+    for holiday in (
+        date(2027, 1, 1),
+        date(2027, 2, 5),
+        date(2027, 2, 12),
+        date(2027, 10, 1),
+        date(2027, 10, 7),
+    ):
+        assert is_trade_day(holiday) is False, holiday
+    assert is_trade_day(date(2027, 1, 4)) is True
+    assert is_trade_day(date(2027, 1, 31)) is False  # Sunday make-up workday, exchange closed
+    assert is_trade_day(date(2027, 2, 15)) is True
+    assert is_trade_day(date(2027, 10, 8)) is True
+    assert previous_trade_day(date(2027, 1, 1)) == date(2026, 12, 31)
+
     # Dates outside the bundled range fall back to weekdays and disclose it.
-    future = date(2027, 1, 4)  # Monday
+    future = date(2028, 1, 3)  # Monday
     assert is_calendar_known(future) is False
     assert is_trade_day(future) is True
     info = describe_calendar(future)
     assert info["covered"] is False and "超出内置交易日历范围" in info["note"]
     covered = describe_calendar(date(2026, 10, 1))
     assert covered["covered"] is True and covered["is_trade_day"] is False
-    assert "2026-12-31" in covered["note"]
+    assert "2027-12-31" in covered["note"] and "暂定" in covered["note"]
 
 
 def test_latest_trade_date_and_market_status_use_holiday_calendar():
@@ -85,6 +103,11 @@ def test_latest_trade_date_and_market_status_use_holiday_calendar():
     assert weekend["phase"] == "closed" and weekend["is_trading"] is False
     assert weekend["trade_date"] == "2026-12-18"
 
+    # 2027 New Year holiday (Friday) maps to the last trading day of 2026.
+    new_year = get_market_status(at(2027, 1, 1, 10))
+    assert new_year["phase"] == "closed" and new_year["is_trading"] is False
+    assert new_year["trade_date"] == "2026-12-31"
+
 
 @pytest.fixture()
 def client(tmp_path):
@@ -105,16 +128,17 @@ def test_calendar_freshness_warns_before_coverage_ends():
 
     base = calendar_meta(date(2026, 11, 1))
     assert base["status"] == "ok" and base["refresh_needed"] is False and base["warning"] is None
-    assert base["days_remaining"] == 60
+    assert base["days_remaining"] == 425
 
-    soon = calendar_meta(date(2026, 12, 21))
+    soon = calendar_meta(date(2027, 12, 21))
     assert soon["status"] == "ending_soon" and soon["refresh_needed"] is True
     assert soon["days_remaining"] == 10 and "2027-12-31" in soon["warning"]
-    assert "2026-12-31" in soon["warning"]
+    assert "--end 2028-12-31" in soon["refresh_command"]
+    assert "build_cn_trade_calendar.py" not in soon["warning"]
 
-    expired = calendar_meta(date(2027, 1, 4))
+    expired = calendar_meta(date(2028, 1, 4))
     assert expired["status"] == "expired" and expired["refresh_needed"] is True
-    assert "已过期" in expired["warning"] and "--end 2027-12-31" in expired["warning"]
+    assert "已过期" in expired["warning"] and "--end 2028-12-31" in expired["refresh_command"]
 
     missing = calendar_freshness({"available": False, "end_date": ""}, date(2026, 12, 21))
     assert missing["status"] == "unavailable" and missing["refresh_needed"] is True
@@ -128,14 +152,15 @@ def test_market_status_endpoint_exposes_calendar(client):
     assert {"phase", "label", "is_trading", "is_trade_day", "trade_date", "calendar"} <= set(body)
     calendar = body["calendar"]
     assert {"source", "start_date", "end_date", "covered", "is_trade_day", "note"} <= set(calendar)
-    assert calendar["start_date"] == "2018-01-01" and calendar["end_date"] == "2026-12-31"
+    assert calendar["start_date"] == "2018-01-01" and calendar["end_date"] == "2027-12-31"
     # trade_date must always be a real trading day in the bundled calendar.
     trade_day = date.fromisoformat(body["trade_date"])
     assert is_trade_day(trade_day) is True
     system = client.get("/api/system/status").json()
     calendar_meta = system["trading_calendar"]
     assert calendar_meta["available"] is True
-    assert calendar_meta["start_date"] == "2018-01-01" and calendar_meta["end_date"] == "2026-12-31"
-    assert calendar_meta["last_trade_date"] == "2026-12-31"
+    assert calendar_meta["start_date"] == "2018-01-01" and calendar_meta["end_date"] == "2027-12-31"
+    assert calendar_meta["last_trade_date"] == "2027-12-31"
+    assert calendar_meta["provisional_years"] == [2027]
     assert "AkShare" in calendar_meta["source"] or "Sina" in calendar_meta["source"]
     assert {"status", "days_remaining", "refresh_needed", "warning", "refresh_command"} <= set(calendar_meta)

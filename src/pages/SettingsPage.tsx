@@ -83,18 +83,18 @@ export function SettingsPage() {
             <div className="stat-card">
               <div className="stat-label">运行模式</div>
               <div className="stat-card-value">
-                {data.runtime.force_demo ? '演示模式' : '自动数据源'}
+                {data.runtime.force_demo ? '演示模式' : '自动模式'}
               </div>
               <div className="stat-card-sub">
                 {data.runtime.force_demo
-                  ? 'TRADEGAME_OFFLINE 已开启，全部使用模拟数据'
-                  : '优先 BaoStock → AkShare，失败自动回退演示数据'}
+                  ? '使用内置模拟数据'
+                  : '优先使用公开数据源，失败时回退缓存或演示数据'}
               </div>
             </div>
             <div className="stat-card">
               <div className="stat-label">应用版本</div>
               <div className="stat-card-value num">v{data.app.version}</div>
-              <div className="stat-card-sub">只读研究版（不连接账户、不下单）</div>
+              <div className="stat-card-sub">只读研究版</div>
             </div>
             <div className="stat-card">
               <div className="stat-label">教程章节</div>
@@ -117,7 +117,7 @@ export function SettingsPage() {
                     数据源状态
                   </div>
                   <div className="panel-subtitle">
-                    每次真实取数的成功 / 失败都会实时更新这里；连续失败后会进入短暂冷却，避免反复等待。
+                    显示各数据源的连接状态与最近检测结果；连续失败时会短暂暂停重试。
                   </div>
                 </div>
               </div>
@@ -151,30 +151,28 @@ export function SettingsPage() {
                 ))}
               </div>
               <p className="footnote">
-                「检测数据源连接」会实际查询 BaoStock 的小段历史数据；AkShare 只验证 Python 模块能否加载，真实连通性会在取数时自动验证。
+                「检测数据源连接」会发起一次实际查询；AkShare 仅验证能否加载，连通性会在取数时自动验证。
               </p>
             </section>
 
             <section className="panel">
               <div className="panel-header">
-                <div className="panel-title">运行环境与本机数据</div>
+                <div className="panel-title">运行环境与本地数据</div>
               </div>
               <dl className="kv kv-wide">
                 <dt>运行模式</dt>
-                <dd>{data.runtime.mode === 'demo' ? '强制演示（demo）' : '自动（auto）'}</dd>
-                <dt>Python</dt>
-                <dd className="num">{data.runtime.python}</dd>
-                <dt>操作系统</dt>
-                <dd>{data.runtime.platform}</dd>
+                <dd>{data.runtime.mode === 'demo' ? '演示模式' : '自动模式'}</dd>
                 <dt>数据目录</dt>
                 <dd><code>{data.data_dir}</code></dd>
-                <dt>教程目录</dt>
-                <dd><code>{data.docs_dir}</code></dd>
                 <dt>交易日历</dt>
                 <dd>
                   {data.trading_calendar?.available
-                    ? `内置 A 股（${data.trading_calendar.start_date} ~ ${data.trading_calendar.end_date}，含法定节假日休市；超出范围按工作日近似）`
-                    : '不可用，按工作日近似（法定节假日可能误判）'}
+                    ? `${data.trading_calendar.start_date} ~ ${data.trading_calendar.end_date}（含法定节假日休市；${
+                        data.trading_calendar.provisional_years?.length
+                          ? `${data.trading_calendar.provisional_years.join('、')} 年为暂定，待交易所公告；`
+                          : ''
+                      }超出范围按工作日估算）`
+                    : '未加载，按工作日估算（法定节假日可能不准确）'}
                 </dd>
                 <dt>默认历史起点</dt>
                 <dd className="num">{data.runtime.history_start}</dd>
@@ -205,20 +203,16 @@ export function SettingsPage() {
                 </div>
               </div>
               <ul className="plain-list">
-                <li><strong>只读研究：</strong>当前版本不接入任何券商、银行或基金销售账户，不具备下单与资金划转能力。</li>
-                <li><strong>真实数据优先：</strong>历史行情按 BaoStock → AkShare 顺序尝试，均不可用时回退到内置演示数据。</li>
-                <li><strong>演示数据必标注：</strong>所有模拟数据都会在界面显示「演示数据」标记；基金模块已接入东方财富公开场外基金净值/累计净值/费率/规模/经理，真实源失败时逐只回退缓存（标「缓存」）或明确标注的演示数据（标「演示」）。</li>
-                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）、运行事件日志（`data/logs/events.jsonl`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。</li>
-                <li><strong>非商业用途：</strong>免费数据源一般仅允许个人学习研究使用，请勿将数据用于商业产品或对外分发。</li>
-                <li><strong>风险提示：</strong>软件中的指标、回测与教程仅用于学习，不构成任何投资建议。</li>
+                <li><strong>只读研究：</strong>不接入券商、银行或基金销售账户，不支持下单与资金划转。</li>
+                <li><strong>真实数据优先：</strong>历史行情优先使用 BaoStock、AkShare；均不可用时回退至内置演示数据。</li>
+                <li><strong>状态标注：</strong>模拟数据标注「演示数据」，过期缓存标注「缓存」。基金净值、费率、规模与经理来自东方财富公开数据，失败时逐只回退缓存或演示数据。</li>
+                <li><strong>本地存储：</strong>行情缓存、自选、复盘、预警、选股方案、日志、学习进度、我的基金、实验档案与 AI 配置均保存在本机，不上传。安装版数据位于系统用户数据目录，升级或卸载不会删除，升级前会自动备份。AI 配置、会话与自定义技能不进入备份或诊断包。</li>
+                <li><strong>使用范围：</strong>免费数据源一般仅限个人学习研究使用，请勿用于商业分发。</li>
+                <li><strong>风险提示：</strong>指标、回测与教程仅用于学习，不构成投资建议。</li>
               </ul>
               <div className="callout">
-                <div className="callout-title">想体验纯离线 / 演示模式？</div>
-                <p>
-                  在启动前设置环境变量 <code>TRADEGAME_OFFLINE=1</code>（PowerShell：
-                  <code>$env:TRADEGAME_OFFLINE=1; npm run dev</code>），所有行情都会使用内置确定性模拟数据，
-                  适合没有网络时开发界面或验证流程。
-                </p>
+                <div className="callout-title">离线演示模式</div>
+                <p>启动前设置环境变量 <code>TRADEGAME_OFFLINE=1</code>，应用将仅使用内置模拟数据，不访问网络。</p>
               </div>
             </section>
 
@@ -228,40 +222,40 @@ export function SettingsPage() {
               </div>
               <div className="roadmap-list">
                 <div className="roadmap-item">
-                  <span className="badge badge-live">已完成 · 骨架与行情</span>
-                  <span>Electron 桌面壳 + React 界面 + FastAPI 本地后端 + 教程/词典；真实历史日线、复权/周期、盘口与分时成交、资讯公告研报、资金流与 F10 基本面。</span>
+                  <span className="badge badge-live">行情与标的</span>
+                  <span>指数、板块、个股与 ETF 行情、K 线与技术指标、盘口与分时成交、资讯公告研报、资金流与基本面。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-live">已完成 · 态势全景</span>
-                  <span>指数分时三联、市场广度与温度、板块主线与板块详情、异动与资金流、自选实时观察池（分组/标签/排序/导入导出）、快讯公告与全市场拼音搜索。</span>
+                  <span className="badge badge-live">态势全景</span>
+                  <span>指数分时、市场广度与温度、板块主线、异动与资金流、自选观察池（分组/标签/排序/导入导出）、快讯公告与全市场搜索。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-live">已完成 · 研究实验室 2.0</span>
-                  <span>收益归因（β/α）、10 因子与 PIT 财务、多因子合成（自定义权重/正交化/IC 加权）与相关性、市值·行业中性化、5 类策略回测与滚动前推、成本敏感性、事件研究、实验档案；学习中心含 10 章基础课程 + 12 讲经典专著研读（《投资科学》《期权、期货及其他衍生品》）与 72 条概念词典。</span>
+                  <span className="badge badge-live">研究实验室</span>
+                  <span>收益归因、因子检验、多因子合成与相关性、5 类策略回测与滚动前推、成本敏感性、事件研究、实验档案。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-live">已完成 · 日常闭环 M1–M5</span>
-                  <span>每日复盘草稿、观察池规则与预警中心、条件选股（候选池内）、决策/研究日志（5 条规则型可复盘提示）及 M5：学习中心第一周任务/章节自测自评/概念已读与后台进度保存、设置页本机数据备份导出/导入（merge/replace、核对预览、跳过明细，实验档案可选）。</span>
+                  <span className="badge badge-live">日常闭环</span>
+                  <span>每日复盘、预警中心、条件选股、决策日志、学习任务与进度、本机数据备份。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-live">已完成 · 基金真实净值</span>
-                  <span>场外基金 10 只样本接入东方财富公开净值/累计净值、阶段收益、回撤/波动/夏普、管理/托管/销售服务费、规模与现任经理；逐只缓存，失败回退缓存或明确标注演示；教学星级为本页样本内夏普分位（非晨星官方评级）。</span>
+                  <span className="badge badge-live">学习中心</span>
+                  <span>22 章系统课程（含《投资科学》《期权、期货及其他衍生品》研读）与 72 条概念词典。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-live">已完成 · ETF 资料</span>
-                  <span>沪深 ETF 折溢价/IOPV（腾讯行情，注明盘中估算/收盘快照）、基金档案与费率、季报前十大股票/债券持仓；6 只权益指数 ETF 提供近 1 年/近 3 年简化跟踪误差与跟踪偏离，债券/黄金/QDII 明确显示未计算原因（行情页「ETF 资料」`?tab=etf`）。</span>
+                  <span className="badge badge-live">基金</span>
+                  <span>场外基金真实净值、ETF 资料、基金深度研究、任意基金搜索与「我的基金」、经理与规模历史、2–4 只基金对比。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-live">已完成 · 基金深度研究</span>
-                  <span>基金页详情下方「基金深度研究」：风险调整收益（含索提诺/正收益日占比）、教学星级解释、简化风格箱（前十大持仓市值/PE/PB 代理，方法演示非晨星官方）、同类组经理/规模/费率对比；真实/缓存/演示逐项标注。</span>
+                  <span className="badge badge-live">桌面应用</span>
+                  <span>Windows 安装与覆盖升级，保留用户数据并在升级前自动备份。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-warn">后续 · 待用户确认</span>
-                  <span>Phase 4 非暂缓项与基金方向 B（S5-001 真实净值 / S5-002 ETF 资料 / S5-003 深度研究）已全部上线，并已补内置 A 股交易日历、板块三类新浪备用源、全景资金流 3/5 日窗口与性能基线采样（PLT-004）；后续增强（如东财限流下的资金流真实备用源、研究实验室增强、安装包/自动更新等）需单独确认后再排期。</span>
+                  <span className="badge badge-live">AI 助手</span>
+                  <span>OpenAI 兼容模型配置与模型探测；只读工具、内置技能与自定义技能；MCP 接口；对话记录保存在本机。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-muted">后续 / 暂缓</span>
-                  <span>衍生品专题暂缓（2026-12-20 决定）；Electron 安装包与自动更新按用户意见不急；本地模拟组合（S4-004）暂缓；2027 交易日历需在数据源发布后重跑更新脚本。</span>
+                  <span className="badge badge-warn">后续计划</span>
+                  <span>数据与研究可信度增强（待确认）；衍生品与本地模拟组合暂不在范围内。</span>
                 </div>
               </div>
             </section>

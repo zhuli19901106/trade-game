@@ -27,7 +27,7 @@ from typing import Any
 import pandas as pd
 import requests
 
-from .fund_data import parse_fee_html, parse_pingzhongdata
+from .fund_data import parse_fee_html, parse_manager_history_html, parse_pingzhongdata
 from .providers import ProviderError
 
 USER_AGENT = (
@@ -43,19 +43,31 @@ INDEX_MAP: dict[str, tuple[str, str, str]] = {
     "588000": ("sh.000688", "科创50", "1.000688"),
     "512100": ("sh.000852", "中证1000", "1.000852"),
     "510880": ("sh.000015", "上证红利", "1.000015"),
+    "518880": ("118.AU9999", "黄金9999", "118.AU9999"),
 }
 
 TRACKING_SKIP_REASONS: dict[str, str] = {
-    "511010": "跟踪标的为上证 5 年期国债指数（债券指数），暂未接入对应指数日线，未计算跟踪误差。",
-    "518880": "跟踪标的为黄金 9999（国内黄金现货价格），暂未接入对应现货日线，未计算跟踪误差。",
-    "513100": "跟踪标的为纳斯达克 100 指数（美元计价，需汇率调整），暂未接入对应指数与汇率序列，未计算跟踪误差。",
+    "511010": (
+        "跟踪标的为上证 5 年期国债指数（债券指数，代码 000140）；2026-12-22 探测东财 push2his（1.000140）"
+        "与新浪日线（sh000140）均无可用历史，暂未接入同口径指数日线，未计算跟踪误差。"
+    ),
+    "513100": (
+        "跟踪标的为纳斯达克 100 指数（美元计价）；基金合同基准为经汇率调整后的总收益指数，"
+        "且 QDII 净值存在时区/披露错位。东财可取得 NDX 与 USDCNH，但非同口径可靠序列，"
+        "暂未接入，未计算跟踪误差。"
+    ),
 }
 
-TRACKING_METHOD = "日收益差标准差年化（标准差 × √252），对比基金累计净值与跟踪指数收盘价"
+TRACKING_METHOD = "日收益差标准差年化（标准差 × √252），对比基金累计净值与跟踪标的（指数/现货）收盘价"
 TRACKING_CAVEATS = [
     "简化口径：基金累计净值日收益与跟踪指数价格日收益之差的标准差年化；指数为价格指数、不含股息，基金累计净值经分红/拆分调整但不等同于红利再投资复利，因此跟踪偏离会混入分红差异。",
     "未计申赎冲击、抽样复制、成交流动性与基金合同允许的跟踪偏离目标；1 年/3 年窗口只代表历史，不代表未来跟踪表现。",
     "不同 ETF 的指数源与费用结构不同，不能仅凭跟踪误差大小判断哪只更好；需结合规模、流动性、费率与折溢价。",
+]
+TRACKING_CAVEATS_COMMODITY = [
+    "简化口径：基金累计净值日收益与黄金 9999 现货收盘价日收益之差的标准差年化；基金累计净值经分红/拆分调整，现货价格不含持有成本、税费与现金拖累，跟踪偏离会混入这些口径差异。",
+    "基金实际持仓为上海黄金交易所黄金现货合约等资产，日终估值时点与现货收盘可能不完全一致；未计申赎冲击、成交流动性与基金合同允许的跟踪偏离目标。",
+    "1 年/3 年窗口只代表历史，不代表未来跟踪表现；不能仅凭跟踪误差大小判断哪只更好，需结合规模、流动性、费率与折溢价。",
 ]
 
 
@@ -365,6 +377,7 @@ class EastmoneyEtfProvider:
     PINGZHONG_URL = "https://fund.eastmoney.com/pingzhongdata/{code}.js"
     JBGK_URL = "https://fundf10.eastmoney.com/jbgk_{code}.html"
     FEE_URL = "https://fundf10.eastmoney.com/jjfl_{code}.html"
+    JJJL_URL = "https://fundf10.eastmoney.com/jjjl_{code}.html"
     HOLDINGS_URL = "https://fundf10.eastmoney.com/FundArchivesDatas.aspx"
     INDEX_KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 
@@ -501,11 +514,23 @@ class EastmoneyEtfProvider:
             "notes": notes,
         }
 
+    def fetch_manager_history(self, code: str) -> list[dict[str, Any]]:
+        response = self._get(
+            self.JJJL_URL.format(code=code),
+            referer=f"https://fundf10.eastmoney.com/jjjl_{code}.html",
+            attempts=2,
+        )
+        response.encoding = "utf-8"
+        return parse_manager_history_html(response.text or "")
+
     def fetch_index_kline(self, index_symbol: str, bars: int = 800) -> dict[str, Any]:
         if index_symbol.startswith("sh."):
             secid = "1." + index_symbol.split(".")[1]
         elif index_symbol.startswith("sz."):
             secid = "0." + index_symbol.split(".")[1]
+        elif re.fullmatch(r"\d+\.[A-Za-z0-9]+", index_symbol):
+            # push2his secid for non-A-share series such as 118.AU9999 (SGE gold spot).
+            secid = index_symbol
         else:
             raise ProviderError(f"暂不支持的指数代码：{index_symbol}")
         response = self._get(

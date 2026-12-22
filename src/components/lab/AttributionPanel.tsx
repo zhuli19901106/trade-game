@@ -668,7 +668,7 @@ export function AttributionPanel({
       <div className="lab-results">
         {loading && !result && (
           <section className="panel">
-            <LoadingState text="正在拉取日线并做 CAPM 回归（首次可能需要十余秒）…" />
+            <LoadingState text="正在加载日线并计算 CAPM 回归…" />
           </section>
         )}
         {error && !result && (
@@ -835,7 +835,7 @@ export function AttributionPanel({
                 <div>
                   <div className="panel-title">滚动 Beta / Alpha / 波动 / 夏普（{result.rolling.window} 日窗口）</div>
                   <div className="panel-subtitle">
-                    观察关系是否稳定：滚动 Beta 长期偏离 1、滚动 Alpha 在 0 上下大幅摆动，说明“单期结果”可能只是阶段性的。
+                    若滚动 Beta 长期偏离 1，或滚动 Alpha 在 0 附近大幅波动，说明单期结果可能不稳定。
                   </div>
                 </div>
               </div>
@@ -1084,8 +1084,7 @@ export function AttributionPanel({
                 <div>
                   <div className="panel-title">保存到实验档案</div>
                   <div className="panel-subtitle">
-                    保存当前归因结果（含基准、区间、无风险利率、滚动窗口与全部指标）为本地 JSON + Markdown 草稿，写入{' '}
-                    <code>data/experiments/</code>。
+                    保存当前归因结果（含基准、区间、无风险利率、滚动窗口与全部指标）为实验档案，可在「实验档案」页签查看与导出。
                   </div>
                 </div>
               </div>

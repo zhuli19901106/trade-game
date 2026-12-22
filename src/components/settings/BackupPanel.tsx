@@ -13,6 +13,7 @@ const SECTION_LABELS: Record<string, string> = {
   reviews: '每日复盘记录',
   journal: '决策 / 研究日志',
   learning: '学习任务与进度',
+  funds: '我的基金',
   experiments: '实验档案（可选）',
 };
 
@@ -39,6 +40,9 @@ function sectionCount(key: string, value: unknown): string {
   if (key === 'learning') {
     return `${Array.isArray(data.tasks) ? data.tasks.length : 0} 项任务 · ${Array.isArray(data.quizzes) ? data.quizzes.length : 0} 题自测 · ${Array.isArray(data.concepts_read) ? data.concepts_read.length : 0} 条概念`;
   }
+  if (key === 'funds') {
+    return Array.isArray(data.items) ? `${data.items.length} 只我的基金` : '结构无效';
+  }
   if (key === 'experiments') {
     return Array.isArray(data.records) ? `${data.records.length} 份档案` : '结构无效';
   }
@@ -62,6 +66,7 @@ function formatBytes(bytes: number): string {
 function countSummary(counts: Record<string, number>): string {
   const parts = [
     `自选 ${counts.watchlist ?? 0}`,
+    `我的基金 ${counts.my_funds ?? 0}`,
     `预警 ${counts.alerts_rules ?? 0}`,
     `关注池 ${counts.screener_pool ?? 0}`,
     `方案 ${counts.screener_presets ?? 0}`,
@@ -136,12 +141,13 @@ export function BackupPanel() {
         typeof parsed !== 'object' ||
         Array.isArray(parsed) ||
         (parsed as Record<string, unknown>).format !== 'tradegame-backup' ||
-        (parsed as Record<string, unknown>).version !== 1 ||
+        ((parsed as Record<string, unknown>).version !== 1 &&
+          (parsed as Record<string, unknown>).version !== 2) ||
         typeof (parsed as Record<string, unknown>).sections !== 'object' ||
         (parsed as Record<string, unknown>).sections === null ||
         Array.isArray((parsed as Record<string, unknown>).sections)
       ) {
-        throw new Error('不是有效的 Trade Game 备份文件（需 format=tradegame-backup、version=1 且包含 sections 对象）');
+        throw new Error('不是有效的 Trade Game 备份文件（需 format=tradegame-backup、version=1 或 2 且包含 sections 对象）');
       }
       const raw = parsed as Record<string, unknown>;
       const sectionsObj = raw.sections as Record<string, unknown>;
@@ -172,7 +178,7 @@ export function BackupPanel() {
     if (!preview || importing) return;
     if (mode === 'replace') {
       const ok = window.confirm(
-        '覆盖导入（replace）会替换备份中出现分区里的现有数据（自选、预警、关注池/方案、复盘、日志、学习进度，若包含实验档案也会替换）。确定继续吗？',
+        '覆盖导入会替换备份中对应分区的现有数据（自选、预警、关注池与方案、复盘、日志、学习进度、我的基金及可选实验档案）。确定继续吗？',
       );
       if (!ok) return;
     }
@@ -208,7 +214,7 @@ export function BackupPanel() {
         <div>
           <div className="panel-title">数据备份与恢复（本机）</div>
           <div className="panel-subtitle">
-            导出 / 导入仅在本机进行：自选与元数据、预警规则/设置、关注池与选股方案、每日复盘、决策日志、学习进度（实验档案可选）。不包含真实资金、持仓或账户信息，也不上传任何服务器；建议定期下载备份。
+            导出 / 导入仅在本机进行：自选与元数据、预警规则/设置、关注池与选股方案、每日复盘、决策日志、学习进度、我的基金（实验档案可选）。不包含真实资金、持仓或账户信息，也不上传任何服务器；建议定期下载备份。
           </div>
         </div>
       </div>
@@ -239,7 +245,7 @@ export function BackupPanel() {
                 导出备份
               </h3>
               <p className="muted small-text">
-                生成一个版本化 JSON 备份（含导出时间与免责声明），下载到本机。默认不含实验档案，避免文件过大。
+                导出本机数据备份（JSON），默认不含实验档案。
               </p>
             </div>
           </div>
@@ -273,7 +279,7 @@ export function BackupPanel() {
                 从备份导入
               </h3>
               <p className="muted small-text">
-                先选择备份 JSON 文件，页面会显示核对信息，再选择「合并（merge）」或「覆盖（replace）」并确认导入；非法条目进入跳过明细，不会破坏旧数据。
+                选择备份文件后核对内容，再以合并或覆盖方式导入；无效条目会跳过，不覆盖现有数据。
               </p>
             </div>
           </div>
@@ -295,7 +301,7 @@ export function BackupPanel() {
               <FileUp size={14} />
               选择备份文件…
             </button>
-            <span className="muted small-text">仅支持本软件导出的 `tradegame-backup` v1 JSON。</span>
+            <span className="muted small-text">支持本软件导出的备份文件（含旧版）。</span>
           </div>
         </div>
       </div>
@@ -418,7 +424,7 @@ export function BackupPanel() {
       )}
 
       <p className="footnote">
-        备份文件只保存在你选择下载的位置；本页面不会上传或同步到云端。学习进度/日志/复盘等均为本机学习数据，不构成投资建议。口径说明：
+        备份文件仅保存在你选择的位置，不会上传或同步到云端；内容不构成投资建议。口径说明：
         <GlossaryLink id="data-backup" label="数据备份与恢复" />
       </p>
     </section>

@@ -43,8 +43,8 @@
 |  | 5.2 | 可转债 / 期货基差 | M–L | 双低与条款、基差/展期/主力拼接（⏸ 衍生品暂缓） | ⏸ 暂缓 |
 |  | 5.3 | 期权 T 型报价/IV/Greeks | M–L | 期权链、BS 定价、波动率微笑（⏸ 衍生品暂缓） | ⏸ 暂缓 |
 |  | 5.4 | 多市场与宏观日历 | M–L | 港股/美股指数与行情、财经日历 | ⏳ |
-| **Phase 6** | 6.1 | 打包/更新/诊断 | M–L | Windows 安装包、数据迁移、诊断包 | ⏳ |
-|  | 6.2 | 可溯源 AI 助手 | L | 复盘草稿、自然语言选股→可复现条件、引用来源 | ⏳ |
+| **Phase 6** | 6.1 | 打包/更新/诊断 | M–L | Windows 安装包、数据迁移、诊断包 | ✅ 打包/更新/数据升级备份已完成（D-071） |
+|  | 6.2 | 可溯源 AI 助手 | L | 复盘草稿、自然语言选股→可复现条件、引用来源 | ✅ AI 助手/工具/技能/MCP（D-072） |
 
 ---
 
@@ -135,12 +135,13 @@
 - **M5（4.5，S4-007 + S4-008）学习任务与进度 + 数据导出与备份**（S–M）：第一周任务清单/自测记录/概念卡已读；`settings` 页「数据备份与恢复」导出/导入（merge/replace，非法条目 `skipped`）。
 - **后续增补（4.6，S4-009，D-052，2026-12-21）学习中心经典专著研读**：Luenberger《投资科学》6 讲 + Hull《期权、期货及其他衍生品》6 讲（原创中文讲义，22 章）；经典研读书系卡片；「经典金融理论」词典分类 14 词条（现 72 条/8 类，含 `fund-nav`、`etf-premium`、`fund-style-box`）。
 
-### Phase 5 深水区（基金方向 B 已完成；⏸ 衍生品仍暂缓）
+### Phase 5 深水区（基金方向 B 与基金模块 2.0 S5-009~011 已完成；S5-012 部分完成（黄金）；⏸ 衍生品仍暂缓）
 
 > 2026-12-20 用户决定：债券/互换/期权/期货等衍生品暂缓；真实基金净值/ETF 折溢价不阻塞 Phase 4。
 > 2026-12-21 用户确认继续 **B（真实基金净值深水区，安装包不急）**：S5-001 场外基金真实净值（D-063）、S5-002 ETF 折溢价/跟踪误差/费率/前十大持仓（D-064）与 S5-003 基金深度研究（D-065）均已完成；衍生品仍暂缓，后续增强待用户确认。
 
 - **5.1（✅ 完成）** 基金真实净值替换演示（S5-001，D-063）+ ETF 折溢价/跟踪误差/费率/前十大持仓（S5-002，D-064）+ 基金深度研究（S5-003，D-065）。
+- **5.2（✅ 2026-12-22 完成，设计基线 `docs/product/fund-module-2-plan.md`）** 基金模块 2.0：任意基金搜索与「我的基金」（S5-009，D-066）、基金经理任职/规模变动历史（S5-010，D-067）、基金对比（2–4 只）与同类分位扩展（S5-011，D-068）均已完成；可选 ETF 跟踪误差覆盖扩展（S5-012）部分完成（D-069）：黄金 518880 已接入黄金9999 现货日线；债券 000140 无可用历史、QDII 非同口径保留未计算原因，探针报告已落盘。
 - **5.2** 可转债专题、期货基差/展期。
 - **5.3** 期权 T 型报价/IV/Greeks。
 - **5.4** 港股美股与宏观日历。
@@ -153,6 +154,60 @@
 ---
 
 ## 5. 交付进展记录
+
+### 2026-12-22 · AI 助手、模型配置、只读工具/技能与 MCP（PLT-006，D-072）
+
+- **后端**：新增 `backend/tradegame_backend/ai/`：`AiConfigStore`（多配置/DPAPI 密钥/探测记录）、`OpenAIModelClient`（`/models` + 流式 `/chat/completions` + tool_calls 累积）、`SkillLibrary`（9 内置 SKILL.md + zip 导入/校验/启停/删除）、`ToolRegistry`（49 个只读工具、统一 meta/裁剪/错误信封）、`SessionStore`（`data/ai/sessions/ais_*.json`）、`AiService`（历史裁剪、系统提示+技能目录+页面上下文、工具循环≤12 步、SSE 事件、sources、MCP 分发）；`AiService` 挂 `AppServices.ai`；schema/API 新增 `/api/ai/config|profiles|models/discover|skills*|tools|mcp/info|sessions*|chat`、`/api/mcp` 与 `/mcp`；`scripts/build-ai-glossary.mjs` 生成 72 条词典索引。
+- **前端**：`AssistantPage.tsx`（会话列表/新建/删除、SSE 流式、工具轨迹、来源 chips、快捷提示、上下文 chip、技能下拉、停止生成、设置弹窗）+ `AssistantSettings.tsx`（模型多配置/探测/掩码/清除密钥、技能查看/启停/删除/zip 导入、MCP 端点/配置示例/工具分组）+ `types.ts`/`styles.css`；`App.tsx` 导航 9 项（G+1..9）、`#/assistant` 路由、标题栏「问 AI」带当前页面上下文；`CommandPalette` 加 AI 页面项；`SettingsPage` 路线图/本地存储更新。
+- **打包/安全**：`pyproject.toml` 加 `httpx>=0.28`；PyInstaller spec datas 增 `ai/builtin_skills` 与 `ai/glossary_index.json`；`build-installer.cjs` 自动同步 AI 词典；`data/ai/**` 不进备份 v2/诊断包/日志；工具全部只读。
+- **测试/实测**：`backend/tests/test_ai.py` 6 项（配置/探测/DPAPI、OpenAI 流式解析、技能安全、工具覆盖与只读、Agent SSE/sources/max_steps/未配置、会话与 MCP）；`test:ui` 加第 7 项（AI 词典与 glossary.ts 同步）；全量 pytest **120 passed**、test:ui **7/7**、build 通过；Electron + 本地 Mock OpenAI 服务实测未配置欢迎态→保存 Mock 配置（DPAPI 密文/界面掩码）→工具调用轨迹+流式回答+来源→模型探测 2 个模型→MCP 分组/端点→标题栏「问 AI」上下文；smoke 21 路由；重新构建安装包（含 AI 资源）并验证（详见 `docs/product/ai-assistant-plan.md`）。
+- **文档**：`docs/product/ai-assistant-plan.md`、decisions D-072、technical-design 3.68、work-items PLT-006、README/AGENTS/教程 00/08/SettingsPage/packaging 说明同步。
+- **局限**：依赖用户配置模型质量，存在误读/幻觉风险（已用只读工具+来源 meta+技能规则降低，尚无自动幻觉评测集）；MCP 仅本机 HTTP 无鉴权/无 stdio 启动器/端口随会话变化；无 AI 写操作（设计如此）；AI 配置/会话/技能不进备份；不内置模型或 API Key。
+
+### 2026-12-22 · Windows NSIS 安装包与安装器更新模式（PLT-001 / PLT-002，D-071）
+
+- **构建链**：`npm run build:backend`（PyInstaller onedir，`backend/packaging/entrypoint.py` + spec，过滤 `.py/.pyx/.pxd/.h/...` 源码/头文件）；`npm run build:installer`（Vite 编译 → 暂存守卫 → 后端冻结 → electron-builder NSIS）；`electron-builder.config.cjs` 使用 `beforeBuild => false` 排除 node_modules，asar 13 条目 2.46 MB；`extraResources` 为冻结后端与教程；输出 `release/TradeGame-Setup-0.1.0.exe`（174 MB）。
+- **安装器/数据**：辅助式 NSIS（per-user、可选目录、快捷方式）；检测已有安装自动进入更新模式；打包版 `userData=%APPDATA%\TradeGame`、数据目录 `%APPDATA%\TradeGame\data`；`TRADEGAME_DOCS_DIR/TRADEGAME_APP_VERSION/TRADEGAME_BACKEND_PORT` 传入冻结后端；`snapshotBeforeUpgrade` 在版本变化时自动导出 v2 备份到 `backups/pre-upgrade-*.json` 并写 `app_version.json`；`deleteAppDataOnUninstall=false`。
+- **验证**：后端冻结 exe 独立健康/真实基金/22 教程正常；静默安装 35.2s/536.1 MB/源码类 0；已安装程序 CDP 实测；模拟 0.0.9→0.1.0 覆盖安装 46.3s 数据保留、生成升级前备份；卸载移除程序/注册表但保留用户数据（测试数据已清理）；全量 pytest **114 passed**、test:ui 6/6、build 通过、开发 smoke 20/20。
+- **文档**：`docs/product/packaging.md`、decisions D-071、technical-design 3.67、work-items PLT-001/002、README/AGENTS/教程 00/SettingsPage 同步。
+- **局限**：未代码签名（SmartScreen 提示）；无在线自动更新（无服务器，按约定）；`schema_version=1` 仅记录；首次构建依赖网络镜像；安装包约 174 MB。
+
+### 2026-12-22 · 收尾：备份 v2 纳入「我的基金」与文档状态对齐（D-070）
+
+- **后端**：`daily/backup.py` 升至 v2（兼容导入 v1），新增 `funds` 分区、`includes`/`counts.my_funds`，按 watchlist→alerts→screener→reviews→journal→learning→funds→experiments 顺序导入；`FundService.export_my_funds_data/import_my_funds_data` 本地校验（6 位码/名称/拒绝场内 ETF/样本不重复/≤30；merge 冲突跳过；replace 全无效保留；原子写）并接入 `AppServices.backup`。
+- **前端**：`BackupPanel` 分区标签/计数/摘要加入「我的基金」，本地文件校验接受 v1/v2，replace 二次确认与提示更新；`SettingsPage` 路线图说明备份 v2。
+- **文档**：decisions D-070、technical-design 3.47/3.66、work-items S4-008/S5-009、README/AGENTS/教程 00/03/`daily-loop-plan`/`fund-module-2-plan`/`route-design` 状态对齐（基金模块 2.0 完成、备份 v2、下一步主线待确认）、glossary `data-backup`。
+- **测试/实测**：`test_daily_learning_backup.py` 3 项（v2 导出/清空后 replace 恢复/merge 冲突与非法 ETF 跳过/replace 全无效保留/v1 兼容）通过；全量 pytest **114 passed**、`test:ui` 6/6、`build:ui` 通过、`smoke:electron` 20/20；Electron 设置页核对预览含「我的基金」、v1/v2 提示与导入结果正常。
+- **局限**：备份不含行情缓存，实验档案仍需勾选；我的基金仅备份本机元数据；replace 覆盖不可撤销；不构成投资建议。
+
+### 2026-12-22 · ETF 跟踪误差覆盖扩展探针（S5-012 部分完成，D-069）
+
+- **探针**：`docs/research/etf-tracking-source-probe-2026-12-22.md`：东财 `118.AU9999` 黄金9999 现货日线可用（lmt=800 至 2023-09-04）；债券 000140 东财 `1.000140` 空、新浪 `sh000140` null；NDX/USDCNH 可得但 513100 合同基准为汇率调整后总收益指数且 QDII 净值时区/披露错位，非同口径不接入。
+- **后端**：`etf_data.py` `INDEX_MAP` 增 `518880→("118.AU9999","黄金9999","118.AU9999")`、`fetch_index_kline` 接受 `\d+\.[A-Za-z0-9]+` secid、新增 `TRACKING_CAVEATS_COMMODITY`、`TRACKING_SKIP_REASONS` 更新；`etf_service.py` 黄金现货来源标签与商品 caveats、demo 黄金模拟跟踪标演示。
+- **测试/实测**：`test_etf_real.py` 5 项通过；真实模式 518880：1y（241 日）TE 0.0006 / 偏离 -0.0051（基金 -20.98% vs 现货 -20.47%），3y（729 日）TE 0.0014 / 偏离 -0.0309（+63.49% vs +66.58%）；债券/QDII 仍显示未计算原因。全量 pytest 114 passed、test:ui 6/6、build、smoke 20/20；Electron 518880 ETF 资料页实测。
+- **文档**：decisions D-069、technical-design 3.65、work-items S5-012、README、AGENTS、教程 03、glossary `etf-premium`、探针报告。
+- **局限**：仅黄金 518880；现货无持有成本/税费与基金现金拖累/估值时点差异；债券/QDII 未覆盖；不构成投资建议。
+
+### 2026-12-22 · 基金对比（2–4 只）与同类分位扩展（S5-011，D-068）
+
+- **后端**：`FundResearchService.compare(codes)`（规范化 `fund.` 前缀/去重保序；2–4 只与未知基金校验；`ThreadPoolExecutor` 并行调用 `research` 保持顺序；精简对比项不含 peers；响应 codes/items/generated_at/is_demo/stale/4 条 caveats/disclaimer）；API `POST /api/funds/compare`（`FundCompareRequest`）；`force_demo` 演示且不触网。
+- **前端**：新增 `src/components/fund/FundComparePanel.tsx`（POST 差异加载/刷新/收起/错误态；列=基金、20 行指标：类别/经理+从业年限/规模/费率/教学星级/阶段收益/年化波动/夏普/索提诺/回撤/卡玛/正收益日占比/全样本与同类夏普排名/简化风格箱或原因/数据状态；caveats+disclaimer+词典链接）；`FundsPage` 增加复选框列（≤4、stopPropagation、aria-label）、已选 chips/开始对比/清空/上限提示、`pending` 清理与删除我的基金联动关闭对比；`types.ts`/`styles.css` 同步；smoke `#/funds` 断言对比栏与复选框 ≥10。
+- **测试/实测**：`test_fund_research_compare_validation_and_payload` + `test_api.py::test_fund_compare_endpoint`；顺带修复 `test_daily_alerts` 交易时段依赖断言；全量 pytest **114 passed**；test:ui 6/6；build 通过；`smoke:electron` **20/20**。Electron 实测 `#/funds`：勾选 110022 与 519736 → 对比栏 chips → 开始对比 → 2 列 20 行对比表（经理 萧楠/王崇、星级 2/3、近3年年化 -2.77%/+4.53%、夏普 -0.27/0.18、最大回撤 -34.04%/-20.14%、风格箱 大盘·成长/大盘·价值）与 caveats 正常。
+- **局限**：首次最多 4 只并行请求可能耗时数秒（缓存后较快）；对比表不含 peers/持仓明细；风格箱随行情/报告期变化，债券/商品/QDII/ETF 联接不生成；教学星级/同类排名随我的基金增删变化且非晨星官方；演示/缓存逐项标注；不构成投资建议。
+
+### 2026-12-22 · 基金经理任职/规模变动历史（S5-010，D-067）
+
+- **后端**：`fund_data.py` `parse_pingzhongdata` 增 `manager_details`（workTime/fundSize/profit 三档）与 `scale_history`（近 5 季度）；新增 `parse_manager_history_html` 解析 jjjl「基金经理变动一览」；`fetch_fund`/`research_series` 透传字段；`EastmoneyEtfProvider.fetch_manager_history`；`FundResearchService` 新增 `_manager_cache`（6h/24h，可回退 stale）、`_manager_profiles_block/_manager_history_block/_scale_history_block` 与演示确定性生成，研究响应新增 `manager_profiles/manager_history/scale_history`（available/reason/source/is_demo/stale/note/caveats）。
+- **前端/词典**：`types.ts` 新增经理/规模块类型；`FundResearchPanel` 在风格箱与同类对比之间新增「经理与规模历史」：现任经理卡（从业年限/在管规模/任期收益·同类平均·沪深300，源站口径提示）、近 5 季度规模条形与环比、基金经理变动表（现任高亮、来源与 caveats 折叠）；`styles.css` 同步；smoke `#/funds` 断言补充；词典保持 72 条/8 类（更新说明）。
+- **测试/实测**：新增 `test_parse_manager_history_and_pingzhong_history_fields` 并扩展 research 真实/demo/失败与端点测试；全量 pytest **112 passed**；test:ui 6/6；build 通过。真实 110022：萧楠 14年又88天 / 175.06亿(7只基金) / 任期收益 +272.45%、同类平均 +163.48%、沪深300 +73.89%（2026-12-21）；经理变动 7 行（2025-04-12 至今现任 1年又254天 -12.54% 等）；规模 169.49→101.09 亿（5 季度）；Electron 实测区块文案/条形/7 行表/当前行高亮正常，`smoke:electron` 20/20。
+- **局限**：规模仅 5 季度；经理源站展示文本/百分比非官方认证，在管规模可能含共管基金；jjjl 页面失败仅该块不可用；经理变动为单基金层面且共管重叠；历史回报不代表未来；不构成投资建议。
+
+### 2026-12-22 · 任意基金搜索与「我的基金」（S5-009，D-066）
+
+- **后端**：`fund_data.py` 新增 `is_etf_fund_name`/`parse_fund_search_payload`（过滤非基金/空 FundBaseInfo、保留 ETF 标 is_etf、去重）与 `EastmoneyFundProvider.search_funds/fetch_basic_meta`；`services.py` 新增 `map_fund_category/map_fund_risk/_default_demo_params`、`FUND_CATEGORY_ORDER` 增「其他」、`fee_rate` 可空（不补 0）；`FundService` 增加 `data/funds/my_funds.json` 存储（≤30、原子写、容错、去重）、`search_funds`（本地+远程合并/缓存/远程失败仅本地）、`add_my_fund`（6 位校验/幂等/30 上限/ETF 拒绝/force_demo 禁非样本/真实取价与档案）、`remove_my_fund`、`find_raw_fund`、`my_fund_codes`；overview 合并样本+我的基金并输出 `my_fund_codes`/`is_custom`，星级/免责声明动态 N 提示；`FundResearchService`/`research_series` 改用 `find_raw_fund`；API `GET /api/funds/search`、`POST /api/funds/my`、`DELETE /api/funds/my/{code}`（`schemas.FundMyRequest`）。
+- **前端**：新增 `src/components/fund/FundSearchBox.tsx`（防抖搜索/结果徽标/场内 ETF 提示/查看/加入/6 位代码回车加入/来源演示提示）；`FundsPage` 接入搜索框、`pendingSymbol` 等重载后选中新基金、表格与详情「我的基金」徽标、二次确认移除、统计卡含我的基金 N 只；`types.ts`/`styles.css` 同步。
+- **测试/实测**：新增 `backend/tests/test_fund_search_my.py` 4 项 + `test_api.py::test_funds_search_and_my_endpoints`；全量 pytest **111 passed**；test:ui 6/6；build 通过。真实探针与 Electron：搜索 009265 0.36s → 加入约 0.47s → overview 11 只（自定义项 主动权益/管理费 1.20%/萧楠）→ research 正常（同类组 5 只、样本 11、风格 大盘·平衡）；023456 债券型加入/自动选中/移除；510300 ETF 被拒绝并提示；移除后回 10 只。
+- **局限**：搜索源可能限流/改版（失败仅本地）；远程最新净值滞后以详情为准；场内 ETF 不加入；我的基金已纳入备份 v2（D-070）；jbgk 失败时分类可能「其他」、费率 null；样本分位/教学星级随增删变化，非晨星评级。
 
 ### 2026-12-21 · 基金深度研究：风险调整收益 / 风格箱代理 / 教学星级解释 / 同类对比（S5-003，D-065）
 
@@ -232,7 +287,7 @@
 
 ### 2026-12-21 · A 股法定节假日交易日历上线（S1-024，D-055）
 
-- **数据/脚本**：新增 `scripts/build_cn_trade_calendar.py`（AkShare/Sina 交易日历）→ `backend/tradegame_backend/data/cn_trade_dates.json`（2018-01-01~2026-12-31，2184 个交易日，含 2026 春节/国庆等休市，随包打包、运行时零网络）。
+- **数据/脚本**：新增 `scripts/build_cn_trade_calendar.py`（AkShare/Sina 交易日历）→ `backend/tradegame_backend/data/cn_trade_dates.json`（2018-01-01~2027-12-31，2427 个交易日，含 2026/2027 春节、国庆等休市；2027 为按国务院放假通知推导的暂定安排，D-074；随包打包、运行时零网络）。
 - **后端**：新增 `trading_calendar.py`（`is_trade_day`/`previous_trade_day`/`describe_calendar`/`calendar_meta`，超范围工作日近似并标 `covered=false/note`）；`realtime.latest_trade_date/get_market_status` 改用日历（节假日 `closed/休市/is_trading=false`、`trade_date` 落上一交易日；09:15 前后逻辑保持）；`/api/market/status` 增 `is_trade_day`/`calendar`，`/api/system/status` 增 `trading_calendar`；预警轮询、复盘草稿、缓存 TTL 自动使用新状态。
 - **前端/词典**：`types.ts` 扩展 `MarketStatus/SystemStatus`；`SettingsPage` 运行环境显示内置日历范围并更新路线图；`glossary.ts` `market-status` 更新（日期范围/来源/港股说明/超范围）；教程 `01-market-and-rules` 更新；巡检报告遗留项注明已修复。
 - **测试与验证**：新增 `backend/tests/test_trading_calendar.py` 3 项（节假日/节后/周末/超范围回退/API 与 system 状态）；全量 `pytest` **79 passed**；`npm run verify` 通过；Electron 实测 `/api/market/status` 返回 `is_trade_day:true` + `calendar.covered:true`，设置页显示日历范围，`smoke:electron` 19/19 通过（0 错误）。

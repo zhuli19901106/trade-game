@@ -189,7 +189,7 @@ export function EtfPanel({ symbol }: { symbol: string }) {
               ) : (
                 <div className="callout">
                   <strong>未计算跟踪误差：</strong>
-                  {data.tracking.reason ?? '跟踪标的暂无可比指数日线。'}
+                  {data.tracking.reason ?? '跟踪标的暂无可比日线序列。'}
                 </div>
               )}
               <p className="footnote">

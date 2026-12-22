@@ -5,7 +5,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 APP_NAME = "Trade Game"
-APP_VERSION = "0.1.0"
+# Packaged Electron passes the package.json version through this env var so the
+# backend health/diagnostics always match the installed app version.
+APP_VERSION = os.environ.get("TRADEGAME_APP_VERSION") or "0.1.0"
 
 
 def _repo_root() -> Path:

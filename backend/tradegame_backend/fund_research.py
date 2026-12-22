@@ -18,12 +18,12 @@ import re
 import threading
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any
 
 import pandas as pd
 
-from .catalog import get_raw_fund
 from .errors import NotFoundError, ServiceError
 from .etf_data import EastmoneyEtfProvider
 from .providers import ProviderError, ProviderRegistry, iso_now
@@ -284,6 +284,7 @@ class FundResearchService:
         self.tencent = tencent or TencentProvider()
         self._profile_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._quote_cache: dict[tuple[str, ...], tuple[float, dict[str, Any]]] = {}
+        self._manager_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
         self._lock = threading.Lock()
 
     @staticmethod
@@ -658,8 +659,340 @@ class FundResearchService:
             )
         return data
 
+    MANAGER_CAVEATS = [
+        "基金经理变动与任职回报来自东方财富公开页面（jjjl），展示的是本基金层面的任职区间；历史任职回报不代表未来，经理变更可能影响基金风格与持仓。",
+        "多经理共管时区间可能重叠；经理姓名、任职期间以基金公司公告与最新披露为准。",
+    ]
+    MANAGER_PROFILE_NOTE = (
+        "从业年限为基金经理全职业生涯，在管规模可能包含共管基金，并非本基金规模；"
+        "任期收益、同类平均与沪深300 为公开页面展示的百分比，非官方认证或未来收益承诺，以基金公司公告为准。"
+    )
+    SCALE_NOTE = (
+        "近 5 个季度净资产规模与环比（东方财富公开数据）；季度披露、可能滞后，与净值日期不同步。"
+    )
+
+    def _manager_history_for(self, code: str) -> tuple[list[dict[str, Any]], bool]:
+        now = time.time()
+        with self._lock:
+            cached = self._manager_cache.get(code)
+        ttl = self._ttl(self.PROFILE_TTL_TRADING, self.PROFILE_TTL_CLOSED)
+        if cached is not None and now - cached[0] <= ttl:
+            return cached[1], False
+        fetch = getattr(self.provider, "fetch_manager_history", None)
+        if fetch is None:
+            raise ProviderError("数据源不支持基金经理变动历史")
+        try:
+            items = fetch(code)
+            with self._lock:
+                self._manager_cache[code] = (time.time(), items)
+            return items, False
+        except Exception:
+            if cached is not None:
+                return cached[1], True
+            raise
+
+    def _manager_profiles_block(
+        self, series_info: dict[str, Any], selected: dict[str, Any]
+    ) -> dict[str, Any]:
+        block: dict[str, Any] = {
+            "available": False,
+            "items": [],
+            "source": None,
+            "source_label": None,
+            "is_demo": False,
+            "stale": bool(series_info.get("stale")),
+            "reason": None,
+            "note": self.MANAGER_PROFILE_NOTE,
+        }
+        if bool(series_info.get("is_demo")) and not selected.get("is_demo"):
+            block["reason"] = "净值序列回退演示，未取得真实经理详情。"
+            return block
+        items: list[dict[str, Any]] = []
+        for detail in series_info.get("manager_details") or []:
+            if not isinstance(detail, dict):
+                continue
+            name = str(detail.get("name") or "").strip()
+            if not name:
+                continue
+            values: list[float | None] = []
+            for value in detail.get("profit_values") or []:
+                try:
+                    number = float(value)
+                    values.append(round(number, 2) if number == number else None)
+                except (TypeError, ValueError):
+                    values.append(None)
+            items.append(
+                {
+                    "name": name,
+                    "work_time": detail.get("work_time"),
+                    "fund_size": detail.get("fund_size"),
+                    "profit_categories": list(detail.get("profit_categories") or []),
+                    "profit_values": values,
+                    "profit_date": detail.get("profit_date"),
+                }
+            )
+        if not items:
+            names = [str(name) for name in (selected.get("managers") or []) if str(name).strip()]
+            if names:
+                items = [
+                    {
+                        "name": name,
+                        "work_time": None,
+                        "fund_size": None,
+                        "profit_categories": [],
+                        "profit_values": [],
+                        "profit_date": None,
+                    }
+                    for name in names
+                ]
+                block["available"] = True
+                block["source"] = "eastmoney_fund"
+                block["source_label"] = "东方财富（基金总览）"
+                block["note"] = (
+                    "仅有现任经理姓名；从业年限/在管规模/任期收益暂未取得"
+                    "（pingzhongdata 无 Data_currentFundManager 详情），不以其他字段填充。"
+                )
+                return block
+            block["reason"] = "未取得现任基金经理详情。"
+            return block
+        block.update(
+            {
+                "available": True,
+                "items": items,
+                "source": "eastmoney_fund",
+                "source_label": "东方财富（pingzhongdata 现任基金经理）",
+            }
+        )
+        return block
+
+    def _manager_history_block(self, code: str) -> dict[str, Any]:
+        block: dict[str, Any] = {
+            "available": False,
+            "items": [],
+            "source": None,
+            "source_label": None,
+            "is_demo": False,
+            "stale": False,
+            "reason": None,
+            "caveats": list(self.MANAGER_CAVEATS),
+        }
+        try:
+            items, stale = self._manager_history_for(code)
+        except Exception as exc:  # noqa: BLE001 - optional history block
+            block["reason"] = f"基金经理变动历史暂不可用（{str(exc)[:100]}）。"
+            return block
+        if not items:
+            block["reason"] = "页面未返回基金经理变动记录。"
+            return block
+        block.update(
+            {
+                "available": True,
+                "items": items,
+                "source": "eastmoney_fund",
+                "source_label": "东方财富（基金经理变动）",
+                "stale": stale,
+            }
+        )
+        return block
+
+    def _scale_history_block(
+        self, series_info: dict[str, Any], selected: dict[str, Any]
+    ) -> dict[str, Any]:
+        block: dict[str, Any] = {
+            "available": False,
+            "items": [],
+            "source": None,
+            "source_label": None,
+            "is_demo": False,
+            "stale": bool(series_info.get("stale")),
+            "reason": None,
+            "note": self.SCALE_NOTE,
+        }
+        if bool(series_info.get("is_demo")) and not selected.get("is_demo"):
+            block["reason"] = "净值序列回退演示，未取得真实规模历史。"
+            return block
+        items: list[dict[str, Any]] = []
+        for item in series_info.get("scale_history") or []:
+            if not isinstance(item, dict):
+                continue
+            day = str(item.get("date") or "").strip()
+            if not day:
+                continue
+            try:
+                aum = float(item.get("aum_yi")) if item.get("aum_yi") is not None else None
+            except (TypeError, ValueError):
+                aum = None
+            items.append(
+                {
+                    "date": day,
+                    "aum_yi": round(aum, 2) if aum is not None else None,
+                    "mom": item.get("mom"),
+                }
+            )
+        if not items:
+            block["reason"] = "未取得规模变动历史（pingzhongdata 无 Data_fluctuationScale）。"
+            return block
+        block.update(
+            {
+                "available": True,
+                "items": items,
+                "source": "eastmoney_fund",
+                "source_label": "东方财富（pingzhongdata 规模变动）",
+            }
+        )
+        return block
+
+    @staticmethod
+    def _demo_manager_profiles(selected: dict[str, Any]) -> dict[str, Any]:
+        seed = zlib.crc32(selected["symbol"].encode("utf-8")) & 0xFFFFFFFF
+        rng = random.Random(seed + 17)
+        names = [str(name) for name in (selected.get("managers") or []) if str(name).strip()] or ["演示经理"]
+        items = []
+        for name in names:
+            items.append(
+                {
+                    "name": name,
+                    "work_time": f"{5 + seed % 10}年又{20 + seed % 300}天",
+                    "fund_size": f"{rng.uniform(20, 300):.2f}亿({1 + seed % 6}只基金)",
+                    "profit_categories": ["任期收益", "同类平均", "沪深300"],
+                    "profit_values": [
+                        round(rng.uniform(-20, 80), 2),
+                        round(rng.uniform(-10, 30), 2),
+                        round(rng.uniform(-10, 25), 2),
+                    ],
+                    "profit_date": date.today().isoformat(),
+                }
+            )
+        return {
+            "available": True,
+            "items": items,
+            "source": "demo",
+            "source_label": "演示数据",
+            "is_demo": True,
+            "stale": False,
+            "reason": None,
+            "note": "演示经理资料（程序模拟，不代表真实经理履历或业绩）；" + FundResearchService.MANAGER_PROFILE_NOTE,
+        }
+
+    @staticmethod
+    def _demo_manager_history(selected: dict[str, Any]) -> dict[str, Any]:
+        seed = zlib.crc32(selected["symbol"].encode("utf-8")) & 0xFFFFFFFF
+        rng = random.Random(seed + 31)
+        names = [str(name) for name in (selected.get("managers") or []) if str(name).strip()] or ["演示经理"]
+        items = [
+            {
+                "start_date": "2024-03-01",
+                "end_date": None,
+                "is_current": True,
+                "managers": names,
+                "tenure_text": "2年又295天",
+                "return_pct": round(rng.uniform(-8, 25), 2),
+            },
+            {
+                "start_date": "2019-06-01",
+                "end_date": "2024-02-29",
+                "is_current": False,
+                "managers": [names[0]],
+                "tenure_text": "4年又273天",
+                "return_pct": round(rng.uniform(-15, 60), 2),
+            },
+        ]
+        return {
+            "available": True,
+            "items": items,
+            "source": "demo",
+            "source_label": "演示数据",
+            "is_demo": True,
+            "stale": False,
+            "reason": None,
+            "caveats": list(FundResearchService.MANAGER_CAVEATS)
+            + ["当前为演示数据：经理变动与任职回报为程序模拟。"],
+        }
+
+    @staticmethod
+    def _demo_scale_history(selected: dict[str, Any]) -> dict[str, Any]:
+        seed = zlib.crc32(selected["symbol"].encode("utf-8")) & 0xFFFFFFFF
+        rng = random.Random(seed + 47)
+        dates = ["2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
+        value = rng.uniform(20, 180)
+        items = []
+        previous = None
+        for day in dates:
+            value = max(5.0, value * rng.uniform(0.85, 1.15))
+            mom = (
+                f"{(value / previous - 1.0) * 100:+.2f}%"
+                if previous is not None and previous > 0
+                else None
+            )
+            items.append({"date": day, "aum_yi": round(value, 2), "mom": mom})
+            previous = value
+        return {
+            "available": True,
+            "items": items,
+            "source": "demo",
+            "source_label": "演示数据",
+            "is_demo": True,
+            "stale": False,
+            "reason": None,
+            "note": "演示规模历史（程序模拟，不代表真实基金规模）；" + FundResearchService.SCALE_NOTE,
+        }
+
+    def compare(self, codes: list[str]) -> dict[str, Any]:
+        cleaned: list[str] = []
+        for raw in codes or []:
+            text = str(raw or "").strip()
+            if text.startswith("fund."):
+                text = text[5:]
+            if not text:
+                continue
+            if text not in cleaned:
+                cleaned.append(text)
+        if len(cleaned) < 2:
+            raise ServiceError("请选择 2–4 只不同的基金进行对比")
+        if len(cleaned) > 4:
+            raise ServiceError("基金对比最多选择 4 只，请减少勾选")
+        for code in cleaned:
+            if self.funds.find_raw_fund(code) is None:
+                raise NotFoundError(f"未找到基金：{code}")
+
+        def build(code: str) -> dict[str, Any]:
+            research = self.research(code)
+            return {
+                "fund": research["fund"],
+                "risk_stats": research["risk_stats"],
+                "rating_explanation": research["rating_explanation"],
+                "style_box": research["style_box"],
+                "manager_profiles": research["manager_profiles"],
+                "manager_history": research["manager_history"],
+                "scale_history": research["scale_history"],
+                "is_demo": research["is_demo"],
+                "stale": research["stale"],
+            }
+
+        with ThreadPoolExecutor(max_workers=min(4, len(cleaned))) as executor:
+            items = list(executor.map(build, cleaned))
+        any_demo = any(bool(item.get("is_demo")) for item in items)
+        any_stale = any(bool(item.get("stale")) for item in items)
+        return {
+            "codes": cleaned,
+            "items": items,
+            "generated_at": iso_now(),
+            "is_demo": any_demo,
+            "stale": any_stale,
+            "caveats": [
+                "并排对比仅展示各基金在同一页面口径下的指标，不构成推荐或买卖建议；教学星级、同类组排名与风格标签均不预示未来表现。",
+                "教学星级为当前本页真实基金样本内近 3 年夏普分位（方法演示，非晨星官方评级）；添加/移除「我的基金」会改变样本与星级。",
+                "简化风格箱为季报前十大持仓的加权中位市值/PE/PB 代理（非晨星官方风格箱）；债券、商品、QDII、ETF 联接等不适用时会显示原因。",
+                "各项数据可能来自缓存或演示回退（见各基金 is_demo/stale 标注）；费率、规模、经理与持仓以基金合同、定期报告与基金公司最新公告为准。",
+            ],
+            "disclaimer": (
+                "基金对比为学习研究工具，所有指标为历史统计或方法演示，不构成投资建议；"
+                "演示/缓存数据不得用于真实投资判断。"
+            ),
+        }
+
     def research(self, code: str) -> dict[str, Any]:
-        raw = get_raw_fund(f"fund.{code}")
+        raw = self.funds.find_raw_fund(code)
         if raw is None:
             raise NotFoundError(f"未找到基金：{code}")
         overview = self.funds.overview()
@@ -695,6 +1028,14 @@ class FundResearchService:
                 data_notes.append("基金档案/持仓为上次成功缓存（可能滞后）。")
         if risk_stats.get("is_demo") and not selected.get("is_demo"):
             data_notes.append("近 3 年净值序列获取失败，风险调整收益暂用演示序列代替，请勿用于真实判断。")
+        if bool(selected.get("is_demo")):
+            manager_profiles = self._demo_manager_profiles(selected)
+            manager_history = self._demo_manager_history(selected)
+            scale_history = self._demo_scale_history(selected)
+        else:
+            manager_profiles = self._manager_profiles_block(series_info, selected)
+            manager_history = self._manager_history_block(code)
+            scale_history = self._scale_history_block(series_info, selected)
         metrics = selected.get("metrics") or {}
         fund_summary = {
             "symbol": selected["symbol"],
@@ -734,7 +1075,7 @@ class FundResearchService:
             RATING_METHOD,
             STYLE_METHOD,
             "风险调整收益按近 3 年累计净值日频计算（无风险利率 2%，索提诺以 2% 为最低可接受收益）；短样本与历史区间不代表未来，演示/缓存行不得用于真实判断。",
-            "经理名单为现任经理，未接入任职年限/变更历史；规模日期多为季末、与净值日期不同步；费率以基金合同与最新公告为准；本页仅用于学习研究，不构成投资建议。",
+            "经理资料（从业年限、在管规模、任期收益）来自东方财富公开页面：从业年限为全职业生涯，在管规模可能包含共管基金；经理变动与任职回报来自公开披露，历史回报不代表未来，以基金公司公告为准；规模历史为近 5 个季度数据、可能滞后；费率以基金合同与最新公告为准。本页仅用于学习研究，不构成投资建议。",
         ]
         return {
             "symbol": selected["symbol"],
@@ -751,6 +1092,9 @@ class FundResearchService:
             "risk_stats": risk_stats,
             "rating_explanation": rating,
             "style_box": style_box,
+            "manager_profiles": manager_profiles,
+            "manager_history": manager_history,
+            "scale_history": scale_history,
             "peers": peers,
             "data_notes": data_notes,
             "caveats": caveats,

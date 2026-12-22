@@ -18,6 +18,10 @@
     "test:ui": "node --test tests/frontend/core.test.mjs",
     "smoke:electron": "node scripts/smoke-electron.cjs",
     "perf:baseline": "node scripts/perf-baseline.cjs",
+    "build:backend": "node scripts/build-backend.cjs",
+    "build:ai-glossary": "node scripts/build-ai-glossary.mjs",
+    "build:installer": "node scripts/build-installer.cjs",
+    "build:installer:stage": "node scripts/build-installer.cjs --stage-only",
     "verify": "npm run typecheck && npm run test:ui && npm run build:ui",
     "postinstall": "node scripts/ensure-electron.cjs"
   },
@@ -37,6 +41,7 @@
     "concurrently": "^10.1.0",
     "cross-env": "^10.1.0",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "wait-on": "^9.5.1"

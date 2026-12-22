@@ -106,7 +106,7 @@ export function FundamentalsPanel({ symbol }: { symbol: string }) {
         {state.loading && !data && <LoadingState text="加载基本面与财务指标…" />}
         {data?.is_demo && (
           <div className="banner banner-warn compact-banner">
-            当前基本面为演示数据：仅用于界面演示与流程验证，不代表任何真实公司或真实财务状况。
+            当前为演示数据，不代表任何真实公司或真实财务状况。
           </div>
         )}
 

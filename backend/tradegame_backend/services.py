@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from concurrent.futures import ThreadPoolExecutor
 import platform
 import re
@@ -15,8 +16,11 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
+from .ai import AiService
 from .cache import KlineCache
 from .catalog import (
+    get_pinyin,
+    get_pinyin_full,
     get_raw_fund,
     get_raw_instrument,
     guess_instrument,
@@ -45,7 +49,7 @@ from .daily.learning import LearningService
 from .daily.review import DailyReviewService
 from .daily.screener import ScreenerService
 from .diagnostics import EventLog, build_bundle, export_diagnostics
-from .fund_data import EastmoneyFundProvider
+from .fund_data import EastmoneyFundProvider, is_etf_fund_name
 from .etf_data import EastmoneyEtfProvider
 from .etf_service import EtfService
 from .fund_research import FundResearchService
@@ -710,7 +714,42 @@ class MarketService:
 # Fund centre service (demo data for now, clearly labelled)
 # ---------------------------------------------------------------------------
 
-FUND_CATEGORY_ORDER = ["主动权益", "指数基金", "债券", "商品", "QDII"]
+FUND_CATEGORY_ORDER = ["主动权益", "指数基金", "债券", "商品", "QDII", "其他"]
+
+
+def map_fund_category(fund_type: str | None, name: str | None = None) -> str:
+    text = f"{fund_type or ''} {name or ''}"
+    if "QDII" in text.upper() or "海外" in text:
+        return "QDII"
+    if any(token in text for token in ("债券型", "偏债", "固收")):
+        return "债券"
+    if any(token in text for token in ("商品", "黄金", "指数型-其他")):
+        return "商品"
+    if "指数型-股票" in text or ("指数型" in text and "股票" in text):
+        return "指数基金"
+    if any(token in text for token in ("股票型", "混合型", "偏股")):
+        return "主动权益"
+    return "其他"
+
+
+def map_fund_risk(category: str) -> str:
+    return {
+        "主动权益": "中高风险",
+        "指数基金": "中高风险",
+        "QDII": "中高风险",
+        "商品": "中高风险",
+        "债券": "中低风险",
+    }.get(category, "未分类")
+
+
+def _default_demo_params(category: str) -> tuple[float, float]:
+    return {
+        "主动权益": (0.24, 0.055),
+        "指数基金": (0.20, 0.045),
+        "债券": (0.04, 0.03),
+        "商品": (0.15, 0.06),
+        "QDII": (0.22, 0.075),
+    }.get(category, (0.20, 0.04))
 
 
 class FundService:
@@ -732,6 +771,8 @@ class FundService:
         self.provider = provider or EastmoneyFundProvider()
         self._cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._cache_lock = threading.Lock()
+        self._my_lock = threading.Lock()
+        self._search_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
 
     def _cache_ttl(self) -> float:
         try:
@@ -739,6 +780,520 @@ class FundService:
         except Exception:  # noqa: BLE001
             trading = False
         return self.CACHE_TTL_TRADING if trading else self.CACHE_TTL_CLOSED
+
+    # ------------------------------------------------------------ 我的基金/搜索
+    def _my_funds_path(self) -> Path | None:
+        if self.settings is None or getattr(self.settings, "data_dir", None) is None:
+            return None
+        return Path(self.settings.data_dir) / "funds" / "my_funds.json"
+
+    def _read_my_entries(self) -> list[dict[str, Any]]:
+        path = self._my_funds_path()
+        if path is None or not path.exists():
+            return []
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 - tolerate corrupt local file
+            return []
+        raw_list = payload.get("funds") if isinstance(payload, dict) else None
+        if not isinstance(raw_list, list):
+            return []
+        entries: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for item in raw_list:
+            if not isinstance(item, dict):
+                continue
+            code = str(item.get("code") or "").strip()
+            name = str(item.get("name") or "").strip()
+            if not re.fullmatch(r"\d{6}", code) or not name or code in seen:
+                continue
+            seen.add(code)
+            category = str(item.get("category") or "其他").strip() or "其他"
+            fees = item.get("fee_rate")
+            managers_raw = item.get("managers")
+            entries.append(
+                {
+                    "code": code,
+                    "name": name,
+                    "category": category,
+                    "company": str(item.get("company") or "").strip(),
+                    "fund_type": str(item.get("fund_type") or "").strip(),
+                    "benchmark": str(item.get("benchmark") or "").strip(),
+                    "fee_rate": float(fees) if isinstance(fees, (int, float)) else None,
+                    "risk": str(item.get("risk") or map_fund_risk(category)),
+                    "managers": [
+                        str(manager).strip()
+                        for manager in managers_raw
+                        if str(manager).strip()
+                    ]
+                    if isinstance(managers_raw, list)
+                    else [],
+                    "added_at": item.get("added_at") or None,
+                }
+            )
+            if len(entries) >= 30:
+                break
+        return entries
+
+    def _write_my_entries(self, entries: list[dict[str, Any]]) -> None:
+        path = self._my_funds_path()
+        if path is None:
+            raise ServiceError("本地数据目录未配置，无法保存「我的基金」")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"version": 1, "updated_at": iso_now(), "funds": entries[:30]}
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+            newline="\n",
+        )
+        os.replace(tmp, path)
+
+    def export_my_funds_data(self) -> list[dict[str, Any]]:
+        """Public fields of local "my funds" for backup export (S4-008 v2)."""
+        return [
+            {
+                "code": entry["code"],
+                "name": entry["name"],
+                "category": entry.get("category") or "其他",
+                "company": entry.get("company") or "",
+                "fund_type": entry.get("fund_type") or "",
+                "benchmark": entry.get("benchmark") or "",
+                "fee_rate": entry.get("fee_rate"),
+                "risk": entry.get("risk") or map_fund_risk(entry.get("category") or "其他"),
+                "managers": list(entry.get("managers") or []),
+                "added_at": entry.get("added_at"),
+            }
+            for entry in self._read_my_entries()
+        ]
+
+    def import_my_funds_data(self, payload: Any, mode: str = "merge") -> dict[str, Any]:
+        """Validate and import backup fund entries without any network access."""
+        existing = self._read_my_entries()
+        raw_items = payload.get("items") if isinstance(payload, dict) else None
+        if not isinstance(raw_items, list):
+            return {
+                "imported": 0,
+                "total": len(existing),
+                "skipped": [{"item": "funds", "reason": "结构无效（items 需为数组）"}],
+            }
+        skipped: list[dict[str, str]] = []
+        valid: list[dict[str, Any]] = []
+        seen_valid: set[str] = set()
+        for index, item in enumerate(raw_items[:100]):
+            label = f"fund#{index + 1}"
+            if not isinstance(item, dict):
+                skipped.append({"item": label, "reason": "基金条目需为对象"})
+                continue
+            code = str(item.get("code") or "").strip()
+            if not re.fullmatch(r"\d{6}", code):
+                skipped.append({"item": label, "reason": "基金代码应为 6 位数字"})
+                continue
+            label = code
+            if code in seen_valid:
+                skipped.append({"item": label, "reason": "同一备份中存在重复代码"})
+                continue
+            name = str(item.get("name") or "").strip()[:80]
+            if not name:
+                skipped.append({"item": label, "reason": "缺少基金名称"})
+                continue
+            if is_etf_fund_name(name):
+                skipped.append({"item": label, "reason": "场内 ETF 不加入我的基金"})
+                continue
+            if get_raw_fund(f"fund.{code}") is not None:
+                skipped.append({"item": label, "reason": "已在本地样本中，无需加入我的基金"})
+                continue
+            category = str(item.get("category") or "其他").strip() or "其他"
+            fees = item.get("fee_rate")
+            fee_rate = (
+                round(float(fees), 6)
+                if isinstance(fees, (int, float)) and not isinstance(fees, bool)
+                else None
+            )
+            managers_raw = item.get("managers")
+            managers: list[str] = []
+            if isinstance(managers_raw, list):
+                for manager in managers_raw:
+                    text = str(manager).strip()[:40]
+                    if text and text not in managers:
+                        managers.append(text)
+                managers = managers[:8]
+            added_at_raw = item.get("added_at")
+            added_at = (
+                added_at_raw
+                if isinstance(added_at_raw, str) and len(added_at_raw) <= 40
+                else None
+            )
+            seen_valid.add(code)
+            valid.append(
+                {
+                    "code": code,
+                    "name": name,
+                    "category": category,
+                    "company": str(item.get("company") or "").strip()[:80],
+                    "fund_type": str(item.get("fund_type") or "").strip()[:80],
+                    "benchmark": str(item.get("benchmark") or "").strip()[:120],
+                    "fee_rate": fee_rate,
+                    "risk": str(item.get("risk") or map_fund_risk(category)).strip()[:20],
+                    "managers": managers,
+                    "added_at": added_at,
+                }
+            )
+
+        if mode == "replace":
+            if raw_items and not valid:
+                return {
+                    "imported": 0,
+                    "total": len(existing),
+                    "skipped": skipped + [{"item": "funds", "reason": "替换列表全部无效，已保留原「我的基金」"}],
+                    "preserved": True,
+                }
+            final = valid[:30]
+            for item in valid[30:]:
+                skipped.append({"item": item["code"], "reason": "超过 30 只上限"})
+            with self._my_lock:
+                self._write_my_entries(final)
+            return {"imported": len(final), "total": len(final), "skipped": skipped}
+
+        merged = list(existing)
+        existing_codes = {entry["code"] for entry in merged}
+        imported = 0
+        for entry in valid:
+            if entry["code"] in existing_codes:
+                skipped.append({"item": entry["code"], "reason": "已存在于我的基金（merge 不覆盖）"})
+                continue
+            if len(merged) >= 30:
+                skipped.append({"item": entry["code"], "reason": "超过 30 只上限"})
+                continue
+            merged.append(entry)
+            existing_codes.add(entry["code"])
+            imported += 1
+        if imported:
+            with self._my_lock:
+                self._write_my_entries(merged)
+        return {"imported": imported, "total": len(merged), "skipped": skipped}
+
+    @staticmethod
+    def _entry_to_raw(entry: dict[str, Any]) -> dict[str, Any]:
+        code = entry["code"]
+        category = entry.get("category") or "其他"
+        vol, drift = _default_demo_params(category)
+        return {
+            "symbol": f"fund.{code}",
+            "code": code,
+            "name": entry["name"],
+            "category": category,
+            "company": entry.get("company") or "",
+            "fee_rate": entry.get("fee_rate"),
+            "benchmark": entry.get("benchmark") or "",
+            "risk": entry.get("risk") or map_fund_risk(category),
+            "description": (
+                f"通过搜索加入的场外基金（{entry.get('fund_type') or category}），"
+                "净值与费率来自东方财富公开基金页面。"
+            ),
+            "managers": entry.get("managers") or [],
+            "_is_custom": True,
+            "_fund_type": entry.get("fund_type") or "",
+            "_demo_vol": vol,
+            "_demo_drift": drift,
+        }
+
+    def my_fund_codes(self) -> list[str]:
+        return [entry["code"] for entry in self._read_my_entries()]
+
+    def find_raw_fund(self, code: str) -> dict[str, Any] | None:
+        text = str(code or "").strip()
+        if text.startswith("fund."):
+            text = text[5:]
+        if not re.fullmatch(r"\d{6}", text):
+            return None
+        catalog_raw = get_raw_fund(f"fund.{text}")
+        if catalog_raw is not None:
+            return catalog_raw
+        for entry in self._read_my_entries():
+            if entry["code"] == text:
+                return self._entry_to_raw(entry)
+        return None
+
+    def _overview_raw_funds(self) -> list[dict[str, Any]]:
+        raws = list(list_funds())
+        seen = {raw["code"] for raw in raws}
+        for entry in self._read_my_entries():
+            if entry["code"] in seen:
+                continue
+            seen.add(entry["code"])
+            raws.append(self._entry_to_raw(entry))
+        return raws
+
+    @staticmethod
+    def _search_sort_key(item: dict[str, Any], needle: str) -> tuple[int, str]:
+        code = item["code"]
+        name = str(item["name"]).lower()
+        if code.startswith(needle):
+            return (0, code)
+        if name.startswith(needle):
+            return (1, name)
+        if needle and needle in code:
+            return (2, code)
+        return (3, name)
+
+    def _local_search_items(self, query: str, limit: int) -> list[dict[str, Any]]:
+        needle = query.strip().lower()
+        if not needle:
+            return []
+        items: list[dict[str, Any]] = []
+        for raw in self._overview_raw_funds():
+            symbol = raw["symbol"]
+            code = raw["code"]
+            name = raw["name"]
+            company = raw.get("company") or ""
+            custom = bool(raw.get("_is_custom"))
+            pinyin = "" if custom else get_pinyin(symbol)
+            pinyin_full = "" if custom else get_pinyin_full(symbol)
+            haystack = " ".join([code, name, company, pinyin, pinyin_full]).lower()
+            if needle not in haystack:
+                continue
+            items.append(
+                {
+                    "code": code,
+                    "symbol": symbol,
+                    "name": name,
+                    "type": raw.get("_fund_type") or raw.get("category") or "场外基金",
+                    "company": company or None,
+                    "manager": "、".join(raw.get("managers") or []) or None,
+                    "nav": None,
+                    "nav_date": None,
+                    "is_catalog": not custom,
+                    "is_custom": custom,
+                    "is_etf": False,
+                    "source": "my_funds" if custom else "catalog",
+                    "is_demo": False,
+                }
+            )
+        items.sort(key=lambda item: self._search_sort_key(item, needle))
+        return items[:limit]
+
+    def search_funds(self, query: str = "", limit: int = 10) -> dict[str, Any]:
+        q = str(query or "").strip()
+        try:
+            capped = max(1, min(int(limit), 20))
+        except (TypeError, ValueError):
+            capped = 10
+        force_demo = bool(self.settings is not None and self.settings.force_demo)
+        if not q:
+            return {
+                "q": "",
+                "items": [],
+                "remote_available": False,
+                "source": "demo" if force_demo else "catalog",
+                "source_label": "演示数据 / 本地目录" if force_demo else "本地目录",
+                "is_demo": force_demo,
+                "note": "请输入基金代码、名称或拼音搜索场外基金。",
+            }
+        merged = self._local_search_items(q, capped)
+        seen = {item["code"] for item in merged}
+        remote_items: list[dict[str, Any]] = []
+        remote_available = False
+        remote_error: str | None = None
+        if not force_demo:
+            allow_remote = (
+                self.registry is None or self.registry.available("eastmoney_fund")
+            )
+            cache_key = f"{q.lower()}|{capped}"
+            now = time.time()
+            with self._my_lock:
+                cached = self._search_cache.get(cache_key)
+            ttl = 120.0 if get_market_status().get("is_trading") else 600.0
+            if cached is not None and now - cached[0] <= ttl:
+                remote_items = cached[1]
+                remote_available = True
+            elif allow_remote:
+                started = time.perf_counter()
+                try:
+                    remote_items = self.provider.search_funds(q, capped)
+                    elapsed = (time.perf_counter() - started) * 1000.0
+                    if self.registry is not None:
+                        self.registry.mark_ok(
+                            "eastmoney_fund", elapsed, note="基金搜索"
+                        )
+                    with self._my_lock:
+                        self._search_cache[cache_key] = (time.time(), remote_items)
+                    remote_available = True
+                except Exception as exc:  # noqa: BLE001 - fall back to local results
+                    elapsed = (time.perf_counter() - started) * 1000.0
+                    if self.registry is not None:
+                        self.registry.mark_error(
+                            "eastmoney_fund",
+                            str(exc),
+                            elapsed,
+                            cooldown_seconds=60.0,
+                        )
+                    remote_error = str(exc)[:120]
+            else:
+                remote_error = "基金数据源处于冷却期"
+        for item in remote_items:
+            if item["code"] in seen or len(merged) >= capped:
+                continue
+            seen.add(item["code"])
+            merged.append(
+                {
+                    **item,
+                    "symbol": f"fund.{item['code']}",
+                    "is_catalog": False,
+                    "is_custom": False,
+                    "source": "eastmoney",
+                    "is_demo": False,
+                }
+            )
+        merged = merged[:capped]
+        if force_demo:
+            source = "demo"
+            source_label = "演示数据 / 本地目录"
+            is_demo = True
+            note = (
+                "演示模式：仅搜索本地样本基金，不访问网络；关闭演示模式后可搜索任意场外基金。"
+            )
+        elif remote_available:
+            source = "eastmoney_fund"
+            source_label = "东方财富（基金搜索）+ 本地目录"
+            is_demo = False
+            note = (
+                "远程搜索结果来自东方财富公开基金搜索接口；场内 ETF 请到行情页查看「ETF 资料」，"
+                "此处仅支持加入场外基金；远程结果仅作目录线索，净值/费率以详情加载为准。"
+            )
+        else:
+            source = "catalog"
+            source_label = "本地目录"
+            is_demo = False
+            note = (
+                f"远程基金搜索暂不可用（{remote_error or '网络/限流'}），仅显示本地样本与「我的基金」；"
+                "可稍后重试，或直接按 6 位代码尝试加入。"
+            )
+        return {
+            "q": q,
+            "items": merged,
+            "remote_available": remote_available,
+            "source": source,
+            "source_label": source_label,
+            "is_demo": is_demo,
+            "note": note,
+        }
+
+    def add_my_fund(self, code: str) -> dict[str, Any]:
+        text = str(code or "").strip()
+        if text.startswith("fund."):
+            text = text[5:]
+        if not re.fullmatch(r"\d{6}", text):
+            raise ServiceError("基金代码应为 6 位数字")
+        force_demo = bool(self.settings is not None and self.settings.force_demo)
+        catalog_raw = get_raw_fund(f"fund.{text}")
+        if catalog_raw is not None:
+            return {
+                "added": False,
+                "code": text,
+                "name": catalog_raw["name"],
+                "category": catalog_raw["category"],
+                "is_demo": force_demo,
+                "note": "该基金已在本地样本中，无需重复加入。",
+            }
+        with self._my_lock:
+            entries = self._read_my_entries()
+            existing = next((entry for entry in entries if entry["code"] == text), None)
+            if existing is not None:
+                return {
+                    "added": False,
+                    "code": text,
+                    "name": existing["name"],
+                    "category": existing["category"],
+                    "is_demo": False,
+                    "note": "该基金已在「我的基金」中。",
+                }
+            if len(entries) >= 30:
+                raise ServiceError("「我的基金」最多保存 30 只，请先移除部分基金")
+            if force_demo:
+                raise ServiceError(
+                    "演示模式仅支持本地样本基金，关闭演示模式后可搜索并添加任意场外基金"
+                )
+            if self.registry is not None and not self.registry.available("eastmoney_fund"):
+                raise ServiceError("基金数据源暂不可用（冷却中），请稍后重试")
+            started = time.perf_counter()
+            try:
+                dataset = self.provider.fetch_fund(text)
+            except Exception as exc:  # noqa: BLE001
+                elapsed = (time.perf_counter() - started) * 1000.0
+                if self.registry is not None:
+                    self.registry.mark_error(
+                        "eastmoney_fund",
+                        str(exc),
+                        elapsed,
+                        cooldown_seconds=120.0,
+                    )
+                raise ServiceError(
+                    f"未找到场外基金 {text} 或基金数据源暂不可用（{str(exc)[:120]}）"
+                )
+            basic: dict[str, Any] = {}
+            try:
+                basic = self.provider.fetch_basic_meta(text) or {}
+            except Exception:  # noqa: BLE001 - optional profile metadata
+                basic = {}
+            name = str(basic.get("short_name") or dataset.get("name") or "").strip()
+            if not name:
+                raise ServiceError(f"基金 {text} 缺少名称信息，无法加入「我的基金」")
+            if is_etf_fund_name(name):
+                raise ServiceError(
+                    "场内 ETF 请在行情页查看「ETF 资料」，此处仅支持场外基金。"
+                )
+            fund_type = str(basic.get("fund_type") or "").strip()
+            category = map_fund_category(fund_type, name)
+            risk = map_fund_risk(category)
+            fees = dataset.get("fees") or {}
+            fee_rate = basic.get("management_fee")
+            if fee_rate is None:
+                fee_rate = fees.get("management_fee")
+            entry = {
+                "code": text,
+                "name": name,
+                "category": category,
+                "company": str(basic.get("company") or "").strip(),
+                "fund_type": fund_type,
+                "benchmark": str(basic.get("benchmark") or "").strip(),
+                "fee_rate": round(float(fee_rate), 6) if fee_rate is not None else None,
+                "risk": risk,
+                "managers": list(dataset.get("managers") or basic.get("managers") or []),
+                "added_at": iso_now(),
+            }
+            entries.append(entry)
+            self._write_my_entries(entries)
+            elapsed = (time.perf_counter() - started) * 1000.0
+            if self.registry is not None:
+                self.registry.mark_ok("eastmoney_fund", elapsed, note="添加我的基金")
+            with self._cache_lock:
+                self._cache[text] = (time.time(), dataset)
+            return {
+                "added": True,
+                "code": text,
+                "name": name,
+                "category": category,
+                "is_demo": False,
+                "note": "已加入「我的基金」。",
+            }
+
+    def remove_my_fund(self, code: str) -> dict[str, Any]:
+        text = str(code or "").strip()
+        if text.startswith("fund."):
+            text = text[5:]
+        with self._my_lock:
+            entries = self._read_my_entries()
+            if not any(entry["code"] == text for entry in entries):
+                if get_raw_fund(f"fund.{text}") is not None:
+                    raise NotFoundError("样本基金不在「我的基金」中，无法移除")
+                raise NotFoundError(f"未找到我的基金：{text}")
+            self._write_my_entries(
+                [entry for entry in entries if entry["code"] != text]
+            )
+        with self._cache_lock:
+            self._cache.pop(text, None)
+        return {"removed": True, "code": text}
 
     def _dataset_for(self, code: str, allow_network: bool) -> tuple[dict[str, Any], bool]:
         now = time.time()
@@ -835,7 +1390,9 @@ class FundService:
         metrics = _compute_metrics(slice_3y, 0.02)
         fees = dataset.get("fees") or {}
         management_fee = fees.get("management_fee")
-        fee_rate = float(management_fee) if management_fee is not None else float(raw.get("fee_rate") or 0.0)
+        raw_fee = raw.get("fee_rate")
+        fee_rate = management_fee if management_fee is not None else raw_fee
+        fee_rate_value = round(float(fee_rate), 6) if fee_rate is not None else None
         latest_unit = float(unit.iloc[-1]) if len(unit) else float(cumulative.iloc[-1])
         latest_cumulative = float(cumulative.iloc[-1])
         return {
@@ -844,10 +1401,11 @@ class FundService:
             "name": dataset.get("name") or raw["name"],
             "category": raw["category"],
             "company": raw["company"],
-            "fee_rate": round(fee_rate, 6),
+            "fee_rate": fee_rate_value,
             "custody_fee": fees.get("custody_fee"),
             "sales_service_fee": fees.get("sales_service_fee"),
             "fee_source": "eastmoney_fund" if management_fee is not None else "catalog",
+            "is_custom": bool(raw.get("_is_custom")),
             "benchmark": raw["benchmark"],
             "risk": raw["risk"],
             "description": raw["description"],
@@ -884,8 +1442,9 @@ class FundService:
         n_days = 252 * 3
         index = pd.bdate_range(end=pd.Timestamp(today), periods=n_days)
         t = np.arange(n_days, dtype=np.float64)
-        vol = float(raw.get("_demo_vol", 0.24))
-        drift = float(raw.get("_demo_drift", 0.055))
+        default_vol, default_drift = _default_demo_params(raw.get("category") or "其他")
+        vol = float(raw.get("_demo_vol", default_vol))
+        drift = float(raw.get("_demo_drift", default_drift))
         daily_vol = vol / math.sqrt(252.0)
         cycle = 0.07 * np.sin(2 * np.pi * t / (252.0 * 2.4) + (seed % 360) / 57.2958)
         log_ret = (drift + cycle) / 252.0 - 0.5 * daily_vol**2 + rng.normal(0.0, daily_vol, n_days)
@@ -906,17 +1465,18 @@ class FundService:
             "name": raw["name"],
             "category": raw["category"],
             "company": raw["company"],
-            "fee_rate": raw["fee_rate"],
+            "fee_rate": raw.get("fee_rate"),
             "custody_fee": None,
             "sales_service_fee": None,
             "fee_source": "catalog",
+            "is_custom": bool(raw.get("_is_custom")),
             "benchmark": raw["benchmark"],
             "risk": raw["risk"],
             "description": raw["description"],
             "rating": rating,
             "aum": aum,
             "aum_date": None,
-            "managers": [],
+            "managers": raw.get("managers") or [],
             "source": "demo",
             "source_label": "演示数据",
             "is_demo": True,
@@ -958,7 +1518,7 @@ class FundService:
                 fund["rating"] = 5 if pos <= 0.2 else 4 if pos <= 0.4 else 3 if pos <= 0.6 else 2 if pos <= 0.8 else 1
                 fund["rating_note"] = (
                     "教学星级（演示方法，非晨星官方评级）：按本页真实基金近 3 年夏普比率分位排名，"
-                    f"样本仅 {total} 只，不具同类排名意义"
+                    f"样本仅 {total} 只（含「我的基金」时随增删变化），不具同类排名意义"
                 )
         for fund in funds:
             if fund.get("is_demo"):
@@ -967,6 +1527,7 @@ class FundService:
                 fund["rating_note"] = "真实基金样本不足 3 只或夏普缺失，未计算教学星级"
 
         categories = [c for c in FUND_CATEGORY_ORDER if any(f["category"] == c for f in funds)]
+        my_codes = [fund["code"] for fund in funds if fund.get("is_custom")]
         count = len(funds)
         real_count = sum(1 for fund in funds if not fund.get("is_demo"))
         demo_count = count - real_count
@@ -1020,6 +1581,11 @@ class FundService:
                 f"共 {count} 只基金中 {real_count} 只为东方财富公开真实净值，{demo_count} 只获取失败或处于冷却期已回退为"
                 "明确标注的演示数据（见各行徽标与说明）；演示行不得用于判断真实基金，真实行口径同真实数据说明。"
             )
+        if my_codes:
+            disclaimer = (
+                disclaimer.rstrip("。")
+                + f"；「我的基金」{len(my_codes)} 只已计入本页样本、同类组与教学星级，添加/移除会改变样本分位（非晨星官方评级）。"
+            )
 
         return {
             "funds": funds,
@@ -1039,13 +1605,14 @@ class FundService:
             "demo_count": demo_count,
             "stale_count": stale_count,
             "data_as_of": data_as_of,
+            "my_fund_codes": my_codes,
             "updated_at": iso_now(),
             "disclaimer": disclaimer,
         }
 
     def overview(self) -> dict[str, Any]:
         today = _today()
-        raw_funds = list_funds()
+        raw_funds = self._overview_raw_funds()
         force_demo = bool(self.settings is not None and self.settings.force_demo)
         if force_demo:
             funds = [self._build_fund_demo(raw, today) for raw in raw_funds]
@@ -1077,7 +1644,7 @@ class FundService:
 
     def research_series(self, code: str) -> dict[str, Any]:
         """Daily cumulative NAV for on-demand fund deep research (S5-003)."""
-        raw = get_raw_fund(f"fund.{code}")
+        raw = self.find_raw_fund(code)
         if raw is None:
             raise NotFoundError(f"未找到基金：{code}")
         today = _today()
@@ -1088,8 +1655,9 @@ class FundService:
             n_days = 252 * 3
             index = pd.bdate_range(end=pd.Timestamp(today), periods=n_days)
             t = np.arange(n_days, dtype=np.float64)
-            vol = float(raw.get("_demo_vol", 0.24))
-            drift = float(raw.get("_demo_drift", 0.055))
+            default_vol, default_drift = _default_demo_params(raw.get("category") or "其他")
+            vol = float(raw.get("_demo_vol", default_vol))
+            drift = float(raw.get("_demo_drift", default_drift))
             daily_vol = vol / math.sqrt(252.0)
             cycle = 0.07 * np.sin(2 * np.pi * t / (252.0 * 2.4) + (seed % 360) / 57.2958)
             log_ret = (
@@ -1105,6 +1673,8 @@ class FundService:
             return {
                 "code": code,
                 "cumulative_nav": cumulative,
+                "manager_details": [],
+                "scale_history": [],
                 "is_demo": True,
                 "stale": False,
             }
@@ -1119,6 +1689,8 @@ class FundService:
                 return {
                     "code": code,
                     "cumulative_nav": cached[1].get("cumulative_nav") or {},
+                    "manager_details": cached[1].get("manager_details") or [],
+                    "scale_history": cached[1].get("scale_history") or [],
                     "is_demo": False,
                     "stale": True,
                 }
@@ -1128,6 +1700,8 @@ class FundService:
             return {
                 "code": code,
                 "cumulative_nav": dataset.get("cumulative_nav") or {},
+                "manager_details": dataset.get("manager_details") or [],
+                "scale_history": dataset.get("scale_history") or [],
                 "is_demo": False,
                 "stale": bool(stale),
             }
@@ -2420,7 +2994,9 @@ class AppServices:
             self.journal,
             self.learning,
             self.experiments,
+            self.funds,
         )
+        self.ai = AiService(self)
 
     def diagnostics_bundle(self, limit: int = 100) -> dict[str, Any]:
         return build_bundle(self, limit)

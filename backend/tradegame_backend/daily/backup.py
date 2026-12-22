@@ -2,9 +2,11 @@
 
 Exports a single JSON document containing the learner's local data (watchlist,
 alert rules/settings, screener pool/presets, saved daily reviews, decision
-journal, learning progress and optionally experiment archive records) and
-imports it back in ``merge`` or ``replace`` mode. Everything stays on this
-machine; no broker/account data exists in Trade Game and nothing is uploaded.
+journal, learning progress, local "my funds" and optionally experiment archive
+records) and imports it back in ``merge`` or ``replace`` mode. Everything stays
+on this machine; no broker/account data exists in Trade Game and nothing is
+uploaded. Version 2 adds the ``funds`` section; version 1 backups remain
+importable.
 """
 
 from __future__ import annotations
@@ -22,7 +24,8 @@ from ..realtime import now_shanghai
 from .store import read_json, write_json, write_text
 
 BACKUP_FORMAT = "tradegame-backup"
-BACKUP_VERSION = 1
+BACKUP_VERSION = 2
+SUPPORTED_BACKUP_VERSIONS = {1, 2}
 EXP_ID_RE = re.compile(r"^exp-[A-Za-z0-9-]{6,40}$")
 EXP_KINDS = {"factor", "attribution", "strategy", "event"}
 KNOWN_SECTIONS = (
@@ -32,6 +35,7 @@ KNOWN_SECTIONS = (
     "reviews",
     "journal",
     "learning",
+    "funds",
     "experiments",
 )
 
@@ -72,6 +76,7 @@ class BackupService:
         journal,
         learning,
         experiments=None,
+        funds=None,
     ) -> None:
         self.settings = settings
         self.watchlist = watchlist
@@ -81,6 +86,7 @@ class BackupService:
         self.journal = journal
         self.learning = learning
         self.experiments = experiments
+        self.funds = funds
 
     @property
     def experiments_dir(self) -> Path:
@@ -113,6 +119,7 @@ class BackupService:
         review_records = self.review.export_records()
         journal_entries = self.journal.export_entries()
         learning = self.learning.export_data()
+        my_funds = self.funds.export_my_funds_data() if self.funds is not None else []
         sections: dict[str, Any] = {
             "watchlist": {
                 "symbols": copy.deepcopy(watchlist.get("symbols", [])),
@@ -123,8 +130,9 @@ class BackupService:
             "reviews": {"records": review_records},
             "journal": {"entries": journal_entries},
             "learning": learning,
+            "funds": {"items": my_funds},
         }
-        includes = ["watchlist", "alerts", "screener", "reviews", "journal", "learning"]
+        includes = ["watchlist", "alerts", "screener", "reviews", "journal", "learning", "funds"]
         counts: dict[str, int] = {
             "watchlist": len(sections["watchlist"]["symbols"]),
             "alerts_rules": len(alerts.get("rules", [])),
@@ -136,6 +144,7 @@ class BackupService:
             "learning_quizzes": len(learning.get("quizzes", [])),
             "learning_concepts": len(learning.get("concepts_read", [])),
             "learning_chapters": len(learning.get("chapters_read", [])),
+            "my_funds": len(my_funds),
         }
         if include_exp:
             experiment_records = self._export_experiment_records()
@@ -168,7 +177,8 @@ class BackupService:
             "content": content,
             "note": (
                 "备份仅保存在本机（由浏览器下载）；包含自选、预警规则/设置、"
-                "关注池/选股方案、复盘、决策日志与学习进度，实验档案需勾选后才包含。"
+                "关注池/选股方案、复盘、决策日志、学习进度与「我的基金」，"
+                "实验档案需勾选后才包含；兼容导入旧版 v1 备份。"
             ),
         }
 
@@ -186,6 +196,7 @@ class BackupService:
             "learning_quizzes": len(learning["quizzes"]),
             "learning_concepts": len(learning["concepts_read"]),
             "learning_chapters": len(learning["chapters_read"]),
+            "my_funds": len(self.funds.export_my_funds_data()) if self.funds is not None else 0,
             "experiments": self._count_experiments(),
         }
 
@@ -286,16 +297,21 @@ class BackupService:
         backup = raw.get("backup")
         if not isinstance(backup, dict):
             raise ServiceError("备份内容无效：backup 需为 JSON 对象")
-        if backup.get("format") != BACKUP_FORMAT or backup.get("version") != BACKUP_VERSION:
+        if (
+            backup.get("format") != BACKUP_FORMAT
+            or backup.get("version") not in SUPPORTED_BACKUP_VERSIONS
+        ):
             raise ServiceError(
-                "备份文件格式不匹配：需为 Trade Game 备份 JSON（format=tradegame-backup，version=1）"
+                "备份文件格式不匹配：需为 Trade Game 备份 JSON（format=tradegame-backup，version=1 或 2）"
             )
         sections = backup.get("sections")
         if not isinstance(sections, dict):
             raise ServiceError("备份文件缺少 sections 对象")
         present = [name for name in KNOWN_SECTIONS if name in sections]
         if not present:
-            raise ServiceError("备份文件没有可导入的分区（watchlist/alerts/screener/reviews/journal/learning/experiments）")
+            raise ServiceError(
+                "备份文件没有可导入的分区（watchlist/alerts/screener/reviews/journal/learning/funds/experiments）"
+            )
 
         imported_at = iso_now()
         skipped: list[dict[str, str]] = []
@@ -388,6 +404,18 @@ class BackupService:
             }
             applied_sections.append("learning")
 
+        if "funds" in sections:
+            if self.funds is None:
+                add_skipped("funds", [{"item": "funds", "reason": "基金服务不可用，未导入我的基金"}])
+            else:
+                result = self.funds.import_my_funds_data(sections.get("funds"), mode)
+                add_skipped("funds", result.get("skipped", []))
+                summary["funds"] = {
+                    "imported": int(result.get("imported") or 0),
+                    "total": int(result.get("total") or 0),
+                }
+                applied_sections.append("funds")
+
         if "experiments" in sections:
             result = self._import_experiments(sections.get("experiments"), mode)
             add_skipped("experiments", result.get("skipped", []))
@@ -401,7 +429,7 @@ class BackupService:
         if ignored:
             warnings.append("备份中含未识别的分区，已忽略：" + "、".join(str(x) for x in ignored[:8]))
         if skipped:
-            warnings.append("部分条目无效已进入 skipped，原有文件未被破坏；请核对后再决定是否重新导入。")
+            warnings.append("部分条目无效已跳过，现有数据未受影响；请核对后再决定是否重新导入。")
         return {
             "ok": True,
             "mode": mode,

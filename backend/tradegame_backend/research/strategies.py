@@ -500,7 +500,7 @@ class StrategyLabService:
             "is_demo": bool(meta.get("is_demo")),
             "generated_at": iso_now(),
             "notes": [
-                "因子高分组策略把「因子检验」中的 G5 组变成组合视角；先看因子检验的样本内外与 IC 显著性，再看这里的历史净值。",
+                "因子高分组策略把「因子检验」中的 G5 组转换为组合视角；建议结合因子检验的样本内外与 IC 显著性阅读历史净值。",
                 "成本敏感性展示单边成本从 0 到 50 bps 时年化收益的变化；换手越高、调仓越频繁，对成本越敏感。",
                 "本页为历史样本模拟，不预测未来，不构成投资建议。",
             ],
@@ -1060,7 +1060,7 @@ class StrategyLabService:
                 f"全样本最佳参数（回看 {full_best_oos['lookback']} 日 / 持有 {full_best_oos['hold_top']} 只）全样本年化 "
                 f"{_pad_pct(full_best_oos.get('full_annualized_return'))}，但在同一批样本外调仓期上只有 "
                 f"{_pad_pct(full_best_oos.get('oos_annualized_return'))}（vs 滚动前推 {_pad_pct(oos_ann)}）："
-                "用全样本挑参再回看“样本外”存在前视与选择偏差。"
+                "使用全样本选择参数后再评估样本外表现，存在前视与选择偏差。"
             )
         warnings.append(
             "滚动前推仍不能消除样本期短、ETF 池选择偏差、折数少与风格切换风险；历史模拟不构成投资建议。"
@@ -1841,7 +1841,7 @@ class StrategyLabService:
             "is_demo": source_info["is_demo"],
             "generated_at": iso_now(),
             "notes": [
-                "再平衡通过定期卖出涨得多的、买入跌得多的来维持目标风险；它的代价是换手成本，并可能在单边趋势市跑输买入持有。",
+                "再平衡通过定期卖出涨幅较大的资产、买入跌幅较大的资产来维持目标风险，代价是换手成本，并可能在单边趋势市中落后于买入持有。",
                 "对比例子：与 100% 沪深300ETF 基准比较年化、波动与最大回撤，而不仅看谁收益高。",
             ],
             "caveats": caveats,

@@ -447,7 +447,7 @@ export function EventStudyPanel() {
             )}
             {String(result.dataset.size_basis || '').startsWith('sample_') && (
               <div className="banner banner-warn compact-banner">
-                当前为抽样股票池（{sizeBasisLabel(result.dataset.size_basis)}）：事件数有限，结果仅用于体验事件研究流程，不代表指数整体。
+                当前为抽样股票池（{sizeBasisLabel(result.dataset.size_basis)}）：事件数有限，结果仅用于流程教学，不代表指数整体。
               </div>
             )}
             {result.financials && (
@@ -643,8 +643,7 @@ export function EventStudyPanel() {
                 <div>
                   <div className="panel-title">保存到实验档案</div>
                   <div className="panel-subtitle">
-                    把当前事件研究（事件窗统计、时间线、分年度/分组与事件样本明细）连同数据版本与参数保存为本地 JSON + Markdown
-                    草稿，写入 <code>data/experiments/</code>，可在「实验档案」页签筛选「事件研究」查看与导出。
+                    把当前事件研究（事件窗统计、时间线、分年度/分组与事件样本明细）连同数据版本与参数保存为实验档案，可在「实验档案」页签筛选「事件研究」查看与导出。
                   </div>
                 </div>
               </div>

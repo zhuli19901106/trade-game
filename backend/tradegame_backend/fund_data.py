@@ -113,22 +113,62 @@ def parse_pingzhongdata(text: str) -> dict[str, Any]:
 
     aum: float | None = None
     aum_date: str | None = None
+    scale_history: list[dict[str, Any]] = []
     scale = _grab_js_json(text, "Data_fluctuationScale")
     if isinstance(scale, dict):
         categories = scale.get("categories") or []
         series = scale.get("series") or []
+        for index, category in enumerate(categories):
+            day = str(category or "").strip()
+            point = series[index] if index < len(series) and isinstance(series[index], dict) else {}
+            if not day:
+                continue
+            scale_history.append(
+                {
+                    "date": day,
+                    "aum_yi": _opt_float(point.get("y")),
+                    "mom": str(point.get("mom") or "").strip() or None,
+                }
+            )
         if categories and series and isinstance(series[-1], dict):
             aum = _opt_float(series[-1].get("y"))
             aum_date = str(categories[-1]) if categories[-1] else None
 
     managers: list[str] = []
+    manager_details: list[dict[str, Any]] = []
     raw_managers = _grab_js_json(text, "Data_currentFundManager")
     if isinstance(raw_managers, list):
         for item in raw_managers:
-            if isinstance(item, dict):
-                manager_name = str(item.get("name") or "").strip()
-                if manager_name and manager_name not in managers:
-                    managers.append(manager_name)
+            if not isinstance(item, dict):
+                continue
+            manager_name = str(item.get("name") or "").strip()
+            if not manager_name:
+                continue
+            if manager_name not in managers:
+                managers.append(manager_name)
+            profit = item.get("profit") if isinstance(item.get("profit"), dict) else {}
+            profit_categories = [
+                str(category) for category in (profit.get("categories") or []) if category is not None
+            ]
+            profit_values: list[float | None] = []
+            series = profit.get("series") or []
+            if isinstance(series, list) and series and isinstance(series[0], dict):
+                points = series[0].get("data") or []
+                if isinstance(points, list):
+                    for point in points:
+                        profit_values.append(
+                            _opt_float(point.get("y")) if isinstance(point, dict) else None
+                        )
+            manager_details.append(
+                {
+                    "name": manager_name,
+                    "work_time": str(item.get("workTime") or "").strip() or None,
+                    "fund_size": str(item.get("fundSize") or "").strip() or None,
+                    "profit_categories": profit_categories,
+                    "profit_values": profit_values,
+                    "profit_date": str(profit.get("jzrq") or "").strip() or None,
+                }
+            )
 
     return {
         "name": name,
@@ -136,8 +176,123 @@ def parse_pingzhongdata(text: str) -> dict[str, Any]:
         "cumulative_nav": cumulative_nav,
         "aum": aum,
         "aum_date": aum_date,
+        "scale_history": scale_history,
         "managers": managers,
+        "manager_details": manager_details,
     }
+
+
+def is_etf_fund_name(name: str | None) -> bool:
+    """True for exchange-traded ETFs (but not OTC feeder funds named 联接)."""
+    text = str(name or "").upper()
+    return "ETF" in text and "联接" not in text
+
+
+def parse_fund_search_payload(payload: Any, limit: int = 10) -> list[dict[str, Any]]:
+    """Parse Eastmoney FundSearchAPI results into normalized OTC/ETF items.
+
+    Non-fund entries (indices, stocks) have an empty FundBaseInfo and are
+    skipped. ETFs are kept but flagged ``is_etf=true`` so the UI can point users
+    to the market page; adding an ETF to 「我的基金」 is rejected server-side.
+    """
+    if not isinstance(payload, dict):
+        return []
+    items: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for entry in payload.get("Datas") or []:
+        if not isinstance(entry, dict):
+            continue
+        category = entry.get("CATEGORYDESC")
+        if category not in (None, "", "基金"):
+            continue
+        base = entry.get("FundBaseInfo")
+        if not isinstance(base, dict) or not base:
+            continue
+        code = str(base.get("FCODE") or entry.get("CODE") or "").strip()
+        name = str(base.get("SHORTNAME") or entry.get("NAME") or base.get("NAME") or "").strip()
+        if not re.fullmatch(r"\d{6}", code) or not name or code in seen:
+            continue
+        seen.add(code)
+        manager_raw = base.get("JJJL")
+        if isinstance(manager_raw, list):
+            manager = "、".join(str(item).strip() for item in manager_raw if str(item).strip()) or None
+        else:
+            manager = str(manager_raw or "").strip() or None
+        nav_date = str(base.get("FSRQ") or "").strip() or None
+        items.append(
+            {
+                "code": code,
+                "name": name,
+                "type": str(base.get("FTYPE") or "").strip() or None,
+                "company": str(base.get("JJGS") or "").strip() or None,
+                "manager": manager,
+                "nav": _opt_float(base.get("DWJZ")),
+                "nav_date": nav_date,
+                "is_etf": is_etf_fund_name(name),
+            }
+        )
+        if len(items) >= max(1, int(limit)):
+            break
+    return items
+
+
+def _html_cell_text(raw: str | None) -> str:
+    text = re.sub(r"<[^>]+>", " ", raw or "")
+    text = text.replace("&nbsp;", " ").replace("&amp;", "&")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def parse_manager_history_html(html: str) -> list[dict[str, Any]]:
+    """Parse the fund-level manager change table from ``jjjl_{code}.html``."""
+    text = html or ""
+    target: str | None = None
+    for table in re.findall(r"<table[^>]*>(.*?)</table>", text, re.S | re.I):
+        if "起始期" in table and "截止期" in table and "基金经理" in table and "任职回报" in table:
+            target = table
+            break
+    if target is None:
+        return []
+    rows: list[dict[str, Any]] = []
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", target, re.S | re.I):
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", row, re.S | re.I)
+        if len(cells) < 5:
+            continue
+        start_date = _html_cell_text(cells[0])
+        end_text = _html_cell_text(cells[1])
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", start_date):
+            continue
+        names = [
+            _html_cell_text(name)
+            for name in re.findall(r"<a[^>]*>(.*?)</a>", cells[2], re.S | re.I)
+            if _html_cell_text(name)
+        ]
+        if not names:
+            names = [
+                part
+                for part in re.split(r"[、,，\s]+", _html_cell_text(cells[2]))
+                if part
+            ]
+        is_current = "至今" in end_text or end_text in ("", "--", "—")
+        end_date = None if is_current else (
+            end_text if re.fullmatch(r"\d{4}-\d{2}-\d{2}", end_text) else None
+        )
+        tenure_text = _html_cell_text(cells[3]) or None
+        return_text = _html_cell_text(cells[4])
+        match = re.search(r"-?[\d.]+", return_text.replace(",", ""))
+        return_pct = _opt_float(match.group(0)) if match else None
+        if not names and not tenure_text:
+            continue
+        rows.append(
+            {
+                "start_date": start_date,
+                "end_date": end_date,
+                "is_current": is_current,
+                "managers": names,
+                "tenure_text": tenure_text,
+                "return_pct": return_pct,
+            }
+        )
+    return rows
 
 
 def parse_lsjz_payload(payload: Any) -> list[dict[str, Any]]:
@@ -252,6 +407,44 @@ class EastmoneyFundProvider:
         except Exception:  # noqa: BLE001 - optional freshness refresh
             return []
 
+    SEARCH_URL = "https://fundsuggest.eastmoney.com/FundSearch/api/FundSearchAPI.ashx"
+    JBGK_URL = "https://fundf10.eastmoney.com/jbgk_{code}.html"
+
+    def search_funds(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
+        response = self._session().get(
+            self.SEARCH_URL,
+            params={"m": "1", "key": query},
+            headers={"Referer": "https://fund.eastmoney.com/"},
+            timeout=8,
+        )
+        response.raise_for_status()
+        return parse_fund_search_payload(response.json(), limit=limit)
+
+    def fetch_basic_meta(self, code: str) -> dict[str, Any]:
+        """Fetch jbgk basic profile (fund type/company/benchmark/fees).
+
+        Returns ``{}`` when the page is unavailable; callers treat basic meta as
+        optional and fall back to pingzhongdata / search metadata.
+        """
+        from .etf_data import parse_jbgk_html
+
+        for attempt in range(2):
+            try:
+                response = self._session().get(
+                    self.JBGK_URL.format(code=code),
+                    headers={"Referer": f"https://fundf10.eastmoney.com/jbgk_{code}.html"},
+                    timeout=10,
+                )
+                if response.status_code >= 500:
+                    raise ProviderError(f"基金档案页返回 HTTP {response.status_code}")
+                response.raise_for_status()
+                response.encoding = "utf-8"
+                return parse_jbgk_html(response.text or "")
+            except Exception:  # noqa: BLE001 - basic metadata is optional
+                if attempt == 0:
+                    time.sleep(0.35)
+        return {}
+
     def _fetch_fees(self, code: str) -> dict[str, float | None]:
         empty = {
             "management_fee": None,
@@ -289,7 +482,9 @@ class EastmoneyFundProvider:
             "cumulative_nav": cumulative_nav,
             "aum": parsed.get("aum"),
             "aum_date": parsed.get("aum_date"),
+            "scale_history": parsed.get("scale_history") or [],
             "managers": parsed.get("managers") or [],
+            "manager_details": parsed.get("manager_details") or [],
             "fees": fees,
             "latest_rows": len(latest_rows),
         }

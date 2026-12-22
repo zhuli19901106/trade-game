@@ -258,3 +258,18 @@ test('glossary and tutorial integrity (72 entries, 8 categories, 22 chapters, no
     assert.ok(existsSync(path.join(tutorialDir, `${slug}.md`)));
   }
 });
+
+
+test('AI glossary index stays in sync with src/lib/glossary.ts', () => {
+  const index = JSON.parse(
+    readFileSync(path.join(root, 'backend', 'tradegame_backend', 'ai', 'glossary_index.json'), 'utf-8'),
+  );
+  const glossaryIds = glossary.GLOSSARY_ENTRIES.map((entry) => entry.id).sort();
+  const indexIds = index.entries.map((entry) => entry.id).sort();
+  assert.equal(index.count, glossary.GLOSSARY_ENTRIES.length);
+  assert.deepEqual(indexIds, glossaryIds);
+  assert.deepEqual(index.categories, [...glossary.GLOSSARY_CATEGORIES]);
+  for (const entry of index.entries) {
+    assert.ok(entry.term && entry.short && entry.category, `AI glossary ${entry.id} missing fields`);
+  }
+});

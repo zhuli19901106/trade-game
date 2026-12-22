@@ -294,8 +294,8 @@ export function JournalCenter() {
       <div className="banner banner-warn compact-banner journal-notice">
         <BookOpen size={14} />
         <span>
-          <strong>只读研究日志：</strong>仅保存在本机 <code>data/daily/journal.jsonl</code>；不记录真实资金、持仓或交易账号，不连接券商，不构成投资建议。
-          右侧「可复盘提示」是公开规则触发的提示（<strong>非评分、非排名、非评判</strong>），仅帮助你回顾决策过程。
+          <strong>研究日志：</strong>仅保存在本机，不记录真实资金、持仓或交易账号，不构成投资建议。
+          右侧「可复盘提示」由公开规则触发（非评分、非排名、非评价），用于回顾决策过程。
         </span>
       </div>
 
@@ -412,7 +412,7 @@ export function JournalCenter() {
             </label>
           </div>
           <p className="muted small-text journal-form-note">
-            保存即写入本机日志；修改同一记录会累计修改次数（规则提示会用），内容未变不累计。提示规则只帮助复盘，不评价你，也不构成投资建议。
+            保存即写入本机日志；修改同一记录会累计修改次数，内容未变不累计。规则提示仅用于辅助复盘，不构成投资建议。
           </p>
           <div className="journal-form-actions">
             <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -608,7 +608,7 @@ export function JournalCenter() {
               本页是只读研究/决策记录，不涉及真实资金、不对接券商、不撮合。偏差提示为规则型复盘提醒，不是心理测评、不评分、不排名，也不构成投资建议。
             </p>
             <p className="muted small-text">
-              本地文件：<code>data/daily/journal.jsonl</code>（新增追加保存，修改/删除时原子重写）。
+              日志仅保存在本机。
             </p>
             <div className="alerts-side-links">
               <GlossaryLink id="decision-journal" label="决策 / 研究日志" />

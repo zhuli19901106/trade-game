@@ -215,6 +215,27 @@ def _seed_backup_data(client):
     )
     assert learning.status_code == 200
 
+    funds_seed = services.funds.import_my_funds_data(
+        {
+            "items": [
+                {
+                    "code": "009265",
+                    "name": "测试我的基金",
+                    "category": "主动权益",
+                    "company": "测试基金公司",
+                    "fund_type": "混合型",
+                    "benchmark": "测试基准",
+                    "fee_rate": 0.012,
+                    "risk": "中高风险",
+                    "managers": ["张三"],
+                    "added_at": "2026-12-20T01:00:00+00:00",
+                }
+            ]
+        },
+        "replace",
+    )
+    assert funds_seed["imported"] == 1
+
     exp_dir = services.settings.data_dir / "experiments"
     exp_dir.mkdir(parents=True, exist_ok=True)
     exp_id = "exp-20261220-000001-abc123"
@@ -247,9 +268,12 @@ def test_backup_export_replace_roundtrip_and_experiments(client):
     assert envelope["counts"]["screener_presets"] == 1
     assert envelope["counts"]["reviews"] == 1 and envelope["counts"]["journal"] == 1
     assert envelope["counts"]["learning_tasks"] == 1
+    assert envelope["counts"]["my_funds"] == 1
+    assert "funds" in envelope["includes"]
     plain_backup = json.loads(envelope["content"])
-    assert plain_backup["format"] == "tradegame-backup" and plain_backup["version"] == 1
+    assert plain_backup["format"] == "tradegame-backup" and plain_backup["version"] == 2
     assert "experiments" not in plain_backup["sections"]
+    assert plain_backup["sections"]["funds"]["items"][0]["code"] == "009265"
     assert "不包含券商账户" in plain_backup["disclaimer"]
 
     with_exp = client.get("/api/daily/backup/export", params={"include_experiments": "true"})
@@ -271,6 +295,7 @@ def test_backup_export_replace_roundtrip_and_experiments(client):
         "/api/daily/learning/progress",
         json={"tasks": [], "quizzes": [], "concepts_read": [], "chapters_read": []},
     )
+    services.funds.import_my_funds_data({"items": []}, "replace")
     (services.settings.data_dir / "experiments" / f"{seeded['exp_id']}.json").unlink()
     (services.settings.data_dir / "experiments" / f"{seeded['exp_id']}.md").unlink()
     assert client.get("/api/daily/backup/export", params={"include_experiments": "true"}).json()["counts"]["experiments"] == 0
@@ -287,6 +312,7 @@ def test_backup_export_replace_roundtrip_and_experiments(client):
         "reviews",
         "journal",
         "learning",
+        "funds",
         "experiments",
     }
     counts = result["counts"]
@@ -295,6 +321,7 @@ def test_backup_export_replace_roundtrip_and_experiments(client):
     assert counts["reviews"] == 1 and counts["journal"] == 1
     assert counts["learning_tasks"] == 1 and counts["learning_quizzes"] == 1
     assert counts["learning_concepts"] == 1 and counts["learning_chapters"] == 1
+    assert counts["my_funds"] == 1
     assert counts["experiments"] == 1
 
     watch = services.watchlist.export_data()
@@ -315,6 +342,13 @@ def test_backup_export_replace_roundtrip_and_experiments(client):
     assert [t["id"] for t in learning["tasks"]] == ["week1-day1"]
     assert learning["quizzes"][0]["correct"] is True
     assert learning["concepts_read"] == ["macd"] and learning["chapters_read"] == ["00-start-here"]
+    restored_funds = services.funds.export_my_funds_data()
+    assert len(restored_funds) == 1
+    assert restored_funds[0]["code"] == "009265"
+    assert restored_funds[0]["name"] == "测试我的基金"
+    assert restored_funds[0]["fee_rate"] == 0.012
+    assert restored_funds[0]["managers"] == ["张三"]
+    assert restored_funds[0]["added_at"] == "2026-12-20T01:00:00+00:00"
     assert (services.settings.data_dir / "experiments" / f"{seeded['exp_id']}.json").exists()
     assert (services.settings.data_dir / "experiments" / f"{seeded['exp_id']}.md").exists()
 
@@ -344,6 +378,10 @@ def test_backup_merge_skips_invalid_without_destroying_existing(client):
         json={"date": "2026-12-17", "kind": "note", "title": "原有日志", "body": "原有内容", "tags": []},
     ).json()["entry"]
     client.patch("/api/daily/learning/progress", json={"tasks": ["week1-day1"], "concepts_read": ["rsi"]})
+    services.funds.import_my_funds_data(
+        {"items": [{"code": "009265", "name": "原有基金", "category": "主动权益", "managers": ["李四"]}]},
+        "replace",
+    )
 
     backup = {
         "format": "tradegame-backup",
@@ -402,6 +440,21 @@ def test_backup_merge_skips_invalid_without_destroying_existing(client):
                 "concepts_read": ["macd", "Bad_ID"],
                 "chapters_read": ["00-start-here"],
             },
+            "funds": {
+                "items": [
+                    {"code": "009265", "name": "冲突基金", "category": "主动权益"},
+                    {
+                        "code": "023456",
+                        "name": "导入基金",
+                        "category": "指数基金",
+                        "fee_rate": 0.005,
+                        "managers": ["王五"],
+                    },
+                    {"code": "510300", "name": "沪深300ETF", "category": "指数基金"},
+                    {"code": "bad", "name": "坏代码"},
+                    "not-an-object",
+                ]
+            },
         },
     }
     response = client.post("/api/daily/backup/import", json={"mode": "merge", "backup": backup})
@@ -410,7 +463,7 @@ def test_backup_merge_skips_invalid_without_destroying_existing(client):
     assert data["mode"] == "merge"
     skipped = data["skipped"]
     skipped_sections = {item["section"] for item in skipped}
-    assert {"watchlist", "alerts", "screener", "reviews", "journal", "learning"} <= skipped_sections
+    assert {"watchlist", "alerts", "screener", "reviews", "journal", "learning", "funds"} <= skipped_sections
     assert any(item["item"] == "bad.symbol" for item in skipped)
 
     # Existing data preserved, new valid items merged.
@@ -436,6 +489,29 @@ def test_backup_merge_skips_invalid_without_destroying_existing(client):
     assert learning["concepts_read"] == ["rsi", "macd"]
     assert learning["chapters_read"] == ["00-start-here"]
     assert learning["quizzes"][0]["id"] == "00-start-here#q1"
+    merged_funds = {item["code"]: item for item in services.funds.export_my_funds_data()}
+    assert set(merged_funds) == {"009265", "023456"}
+    assert merged_funds["009265"]["name"] == "原有基金"
+    assert merged_funds["023456"]["fee_rate"] == 0.005
+    assert merged_funds["023456"]["managers"] == ["王五"]
+    assert any(item["section"] == "funds" and item["item"] == "510300" for item in skipped)
+
+    # Replace with an all-invalid funds section must preserve the current list.
+    preserve = client.post(
+        "/api/daily/backup/import",
+        json={
+            "mode": "replace",
+            "backup": {
+                "format": "tradegame-backup",
+                "version": 2,
+                "sections": {"funds": {"items": [{"code": "bad", "name": ""}]}},
+            },
+        },
+    )
+    assert preserve.status_code == 200, preserve.text
+    preserve_body = preserve.json()
+    assert any(item["section"] == "funds" and "保留" in item["reason"] for item in preserve_body["skipped"])
+    assert [item["code"] for item in services.funds.export_my_funds_data()] == ["009265", "023456"]
 
     # Malformed backups and invalid modes are rejected before touching data.
     before = client.get("/api/daily/backup/export").json()["counts"]

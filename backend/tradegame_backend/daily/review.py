@@ -689,7 +689,7 @@ class DailyReviewService:
     def _build_experiments(self, snapshot_trade_date: str) -> dict[str, Any]:
         learning_note = (
             "学习进度：章节已读进度保存在本机学习中心（localStorage）；"
-            "后端学习任务清单、自测作答与概念卡已读将在 Phase 4 M5（S4-007）接入，本阶段不伪造完成度。"
+            "学习任务、自测与概念已读请在「学习中心」查看。"
         )
         issues: list[str] = []
         items: list[dict[str, Any]] = []
@@ -801,7 +801,7 @@ class DailyReviewService:
             f"> 自动生成：{generated_at} ｜ 数据交易日：{market_status.get('trade_date') or '—'} "
             f"｜ 市场状态：{status_label}{suffix}",
             "> 本稿由 Trade Game 自动汇总公开行情与本地记录，仅用于学习复盘，不构成投资建议；"
-            "「我的记录 / 明日关注」由你手写，刷新草稿不会覆盖。",
+            "「我的记录 / 明日关注」为手写内容，刷新草稿不会覆盖。",
         ]
         if is_demo:
             lines.append("> 【提示】含演示数据：演示数据仅用于界面演示与流程验证，不得用于真实投资判断。")
@@ -906,7 +906,7 @@ class DailyReviewService:
             )
         caveats.extend(
             [
-                "指数、广度、板块、资金流来自免费公开接口，可能延迟或限流；某节不可用或回退备用源/演示数据时已单独标注，不补 0、不悄悄省略。",
+                "指数、广度、板块与资金流来自公开数据源，可能延迟或限流；某节不可用或回退缓存、备用源、演示数据时已单独标注，不补零。",
                 "主力净流入为按成交单笔金额分档的估算指标，不代表真实机构资金账户，不应作为确定事实。",
                 "快讯仅按自选名称/代码在最近 50 条 7×24 快讯中做关键词筛选，可能不完整；公告仅覆盖 A 股股票；重要性为关键词规则自动标注（非编辑判断）。",
                 "预警规则仅应用运行时评估；触发只表示规则条件被满足，值得进一步研究，不构成买卖建议。",
@@ -927,7 +927,7 @@ class DailyReviewService:
         markdown = (
             auto_markdown
             + "\n\n## 我的记录 / 明日关注\n\n"
-            + "（在这里写下今日观察、执行记录与明日关注；该部分不会随草稿刷新覆盖。）\n"
+            + "（记录今日观察、执行情况与明日关注；刷新草稿不会覆盖此处。）\n"
         )
         data_meta = {
             "generated_at": now,

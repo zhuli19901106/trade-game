@@ -60,7 +60,7 @@ export function PerformancePanel() {
             性能基线（本机采样）
           </div>
           <div className="panel-subtitle">
-            展示当前页面的首屏/FCP/长任务/JS 堆与后端 /api/* 请求耗时分布（p50/p95/p99）。仅本机运行期采样，不上传、不持久化，用于同一机器前后回归对比，不是外部 SLA 或绝对性能承诺。
+            展示首屏加载、长任务、内存与本地服务请求耗时（p50/p95/p99）。仅在本机运行期采样，不上传、不持久化，用于同一设备前后版本对比。
           </div>
         </div>
       </div>
@@ -76,7 +76,7 @@ export function PerformancePanel() {
 
       <div className="diagnostics-summary">
         <div className="diagnostics-stat">
-          <span className="muted small-text">首屏 · 首个 API 响应</span>
+          <span className="muted small-text">首屏 · 首个请求响应</span>
           <strong className="num">{fmtMs(marks?.first_api_response_ms)}</strong>
           <span className="muted small-text">页面挂载 {fmtMs(marks?.app_mounted_ms)}</span>
         </div>
@@ -88,7 +88,7 @@ export function PerformancePanel() {
           </span>
         </div>
         <div className="diagnostics-stat">
-          <span className="muted small-text">后端 API p95</span>
+          <span className="muted small-text">本地服务 p95</span>
           <strong className="num">{fmtMs(overall?.p95_ms)}</strong>
           <span className="muted small-text">
             {overall ? `共 ${overall.total_requests} 次 · 错误 ${overall.error_requests} · 样本 ${overall.samples_kept}/${overall.sample_capacity}` : '加载中…'}
@@ -114,14 +114,14 @@ export function PerformancePanel() {
         </button>
         <span className="muted small-text">
           {snapshot
-            ? `后端采样时间 ${fmtDateTime(snapshot.generated_at)} · 进程运行 ${snapshot.runtime.process_uptime_seconds.toFixed(0)} s · 启动 ${snapshot.runtime.boot_seconds != null ? `${snapshot.runtime.boot_seconds.toFixed(2)} s` : '—'}${snapshot.runtime.boot_basis === 'electron_spawn' ? '（后端进程→服务就绪）' : snapshot.runtime.boot_basis === 'module_import' ? '（模块导入→服务就绪）' : ''}`
+            ? `服务采样时间 ${fmtDateTime(snapshot.generated_at)} · 服务运行 ${snapshot.runtime.process_uptime_seconds.toFixed(0)} s · 启动 ${snapshot.runtime.boot_seconds != null ? `${snapshot.runtime.boot_seconds.toFixed(2)} s` : '—'}${snapshot.runtime.boot_basis === 'electron_spawn' ? '（本地服务进程→服务就绪）' : snapshot.runtime.boot_basis === 'module_import' ? '（模块导入→服务就绪）' : ''}`
             : ''}
         </span>
       </div>
 
       <div className="settings-grid perf-grid">
         <div>
-          <h4 className="perf-subtitle">后端 API 延迟（最近样本）</h4>
+          <h4 className="perf-subtitle">本地服务延迟（最近样本）</h4>
           {routes.length === 0 ? (
             <p className="muted small-text">尚无 /api 请求样本；使用页面或刷新采样后会出现。</p>
           ) : (
@@ -162,11 +162,11 @@ export function PerformancePanel() {
         </div>
 
         <div>
-          <h4 className="perf-subtitle">前端会话细节</h4>
+          <h4 className="perf-subtitle">界面会话细节</h4>
           <dl className="kv kv-wide perf-kv">
             <dt>页面挂载</dt>
             <dd className="num">{fmtMs(marks?.app_mounted_ms)}</dd>
-            <dt>首个 API 响应</dt>
+            <dt>首个请求响应</dt>
             <dd className="num">{fmtMs(marks?.first_api_response_ms)}</dd>
             <dt>FCP / FP</dt>
             <dd className="num">{fmtMs(paint?.first_contentful_paint_ms)} / {fmtMs(paint?.first_paint_ms)}</dd>
@@ -174,7 +174,7 @@ export function PerformancePanel() {
             <dd className="num">{fmtMs(navigation?.ttfb_ms)} / {fmtMs(navigation?.dom_content_loaded_ms)}</dd>
             <dt>DNS / TCP / 响应</dt>
             <dd className="num">{fmtMs(navigation?.dns_ms)} / {fmtMs(navigation?.tcp_ms)} / {fmtMs(navigation?.response_ms)}</dd>
-            <dt>前端 API 调用</dt>
+            <dt>界面请求</dt>
             <dd className="num">
               {apiCalls ? `${apiCalls.count} 次 · 错误 ${apiCalls.errors} · 平均 ${fmtMs(apiCalls.avg_ms)} · p95 ${fmtMs(apiCalls.p95_ms)} · 最近 ${fmtMs(apiCalls.last_ms)}` : '—'}
             </dd>
@@ -198,7 +198,7 @@ export function PerformancePanel() {
             <dd>
               {frontend ? `${frontend.viewport} · ${snapshot?.runtime.platform ?? ''}` : '—'}
             </dd>
-            <dt>后端进程</dt>
+            <dt>本地服务</dt>
             <dd className="num">
               {snapshot ? `启动 ${snapshot.runtime.boot_seconds != null ? `${snapshot.runtime.boot_seconds.toFixed(2)} s` : '—'} · 已运行 ${snapshot.runtime.process_uptime_seconds.toFixed(0)} s · Python ${snapshot.runtime.python}` : '—'}
             </dd>

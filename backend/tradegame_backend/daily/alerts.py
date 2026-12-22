@@ -85,7 +85,7 @@ RULE_TYPE_DEFS: list[dict[str, Any]] = [
         "max": 100.0,
         "step": 0.1,
         "needs_value": True,
-        "description": "当日振幅达到阈值时触发；若快照缺少振幅字段，评估会跳过并说明，不伪造。",
+        "description": "当日振幅达到阈值时触发；若快照缺少振幅字段，评估会跳过并说明。",
     },
     {
         "type": "volume_ratio_above",
@@ -97,7 +97,7 @@ RULE_TYPE_DEFS: list[dict[str, Any]] = [
         "max": 100.0,
         "step": 0.1,
         "needs_value": True,
-        "description": "量比达到阈值时触发；若快照缺少量比字段，评估会跳过并说明，不伪造。",
+        "description": "量比达到阈值时触发；若快照缺少量比字段，评估会跳过并说明。",
     },
     {
         "type": "new_announcement",
@@ -496,7 +496,7 @@ class AlertService:
             "settings": copy.deepcopy(store["settings"]),
             "rule_types": copy.deepcopy(RULE_TYPE_DEFS),
             "updated_at": store.get("updated_at") or "",
-            "note": "规则与日志仅保存在本机 data/daily/alerts.json 与 alert_log.json；仅应用运行时（页面可见且交易时段）自动评估，应用关闭后不会监控；规则触发只表示“值得看一眼”，不构成买卖建议。",
+            "note": "规则与日志仅保存在本机；仅应用运行时（页面可见且交易时段）自动评估，应用关闭后不会监控；规则触发仅表示条件已满足，值得进一步研究，不构成买卖建议。",
         }
 
     def create_rule(self, payload: Any) -> dict[str, Any]:
@@ -590,13 +590,13 @@ class AlertService:
             return "none", "", "pct_chg", pct
         if rule_type == "amplitude_above":
             if amplitude is None:
-                return "skip", "快照缺少振幅字段（字段暂不可用，不伪造触发）", "amplitude", None
+                return "skip", "快照缺少振幅字段（字段暂不可用）", "amplitude", None
             if float(amplitude) >= value:
                 return "trigger", f"振幅 {float(amplitude):.2f}% ≥ {value:g}%", "amplitude", amplitude
             return "none", "", "amplitude", amplitude
         if rule_type == "volume_ratio_above":
             if volume_ratio is None:
-                return "skip", "快照缺少量比字段（字段暂不可用，不伪造触发）", "volume_ratio", None
+                return "skip", "快照缺少量比字段（字段暂不可用）", "volume_ratio", None
             if float(volume_ratio) >= value:
                 return "trigger", f"量比 {float(volume_ratio):.2f} ≥ {value:g}", "volume_ratio", volume_ratio
             return "none", "", "volume_ratio", volume_ratio
@@ -1072,7 +1072,7 @@ class AlertService:
             "unread_count": sum(1 for item in items if not item.get("read")),
             "today_trigger_count": sum(1 for item in items if _local_date(item.get("triggered_at")) == today),
             "updated_at": log_state.get("updated_at") or "",
-            "note": "触发日志只表示你设置的规则被满足，值得进一步研究；不构成买卖建议或价格预测。",
+            "note": "触发日志仅表示规则条件已满足，值得进一步研究；不构成买卖建议或价格预测。",
         }
 
     def mark_log_read(self) -> dict[str, Any]:

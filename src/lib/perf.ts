@@ -183,9 +183,9 @@ export function getFrontendPerfSnapshot(): FrontendPerfSnapshot {
     memory: { supported: false, used_mb: null, total_mb: null, limit_mb: null },
     resources: { count: 0, transfer_kb: null },
     notes: [
-      '前端指标来自浏览器 Performance API，仅当前页面会话有效；刷新或重启后重新计时。',
-      '首个 API 响应是页面加载后任意一次本地 API 请求成功返回的时刻（performance.now 相对导航起点），不是后端内部耗时。',
-      '长任务仅在 Chromium 支持 PerformanceObserver("longtask") 时采样；JS 堆仅在 performance.memory 可用时显示。',
+      '界面指标仅对当前页面会话有效，刷新或重启后重新计时。',
+      '首个响应指页面加载后首次本地请求成功返回的时间，不含服务端内部耗时。',
+      '长任务与内存仅在浏览器支持时采样。',
     ],
   };
   if (typeof window === 'undefined' || typeof performance === 'undefined') {

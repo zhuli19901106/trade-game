@@ -702,7 +702,7 @@ export function MarketPage({ symbol, tab: tabFromUrl }: MarketPageProps) {
       <div className="market-topbar">
         <InstrumentSearch
           className="market-search"
-          placeholder="搜索代码 / 名称 / 拼音首字母（如 510300、gzmt、00700、茅台）"
+          placeholder="搜索代码、名称或拼音"
           onSelect={(instrument) => navigate(`/market/${instrument.symbol}`)}
         />
         <div className="quick-chip-row">
@@ -835,12 +835,12 @@ export function MarketPage({ symbol, tab: tabFromUrl }: MarketPageProps) {
         )}
         <span className="detail-tab-hint muted small-text">
           {inst?.currency === 'HKD'
-            ? '港股：分时 + 日线 + 快讯关键词（五档/逐笔/公告/资金流/基本面暂不支持）'
+            ? '港股：分时、日线与快讯（五档、逐笔、公告、资金流、基本面暂不支持）'
             : inst?.type === 'index'
-              ? '指数：分时 + K 线 + 快讯关键词（无盘口/逐笔/公告/资金流/基本面）'
+              ? '指数：分时、K 线与快讯（无盘口、逐笔、公告、资金流、基本面）'
               : inst?.type === 'stock'
-                ? 'A 股：分时 + 五档盘口 + 分时成交 + K 线指标 + 资金流向 + 基本面 + 公告/快讯/研报'
-                : 'ETF：分时 + 五档盘口 + 分时成交 + K 线指标 + ETF 资料（折溢价/跟踪误差/费率/持仓）+ 公告/快讯（无个股资金流/基本面）'}
+                ? 'A 股：分时、五档盘口、分时成交、K 线指标、资金流、基本面、公告与研报'
+                : 'ETF：分时、五档盘口、分时成交、K 线指标、ETF 资料、公告与快讯（无个股资金流与基本面）'}
         </span>
       </div>
 
@@ -969,7 +969,7 @@ export function MarketPage({ symbol, tab: tabFromUrl }: MarketPageProps) {
 
           {kline.data?.is_demo && (
             <div className="banner banner-warn compact-banner">
-              当前 K 线为演示数据：真实数据源暂不可用或已开启强制演示模式，请勿据此做投资判断。
+              当前为演示数据：真实数据源暂不可用，请勿据此做投资判断。
             </div>
           )}
 
@@ -987,7 +987,7 @@ export function MarketPage({ symbol, tab: tabFromUrl }: MarketPageProps) {
             </div>
           )}
           <p className="footnote chart-footnote">
-            提示：切换「前复权 / 后复权 / 不复权」观察分红除权对价格曲线的影响；A 股日线来自 BaoStock / AkShare，港股日线来自腾讯行情（不复权口径腾讯不提供成交额）；数据由本地后端缓存到 data 目录。
+            可切换复权方式观察除权对价格曲线的影响。A 股日线来自 BaoStock / AkShare，港股日线来自腾讯行情；数据缓存于本地。
           </p>
           <div className="glossary-link-row glossary-link-row-pad">
             <GlossaryLink id="kline-adjust" label="K 线与复权" />

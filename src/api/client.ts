@@ -49,7 +49,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         },
       });
     } catch {
-      throw new ApiError('无法连接本地数据服务，请确认后端已启动（npm run dev 会自动启动）。', 0);
+      throw new ApiError('无法连接本地服务，请稍后重试。', 0);
     }
 
     if (!response.ok) {
