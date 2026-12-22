@@ -5,6 +5,7 @@ import math
 import pandas as pd
 
 from tradegame_backend.config import Settings
+from tradegame_backend.fund_data import parse_manager_history_html, parse_pingzhongdata
 from tradegame_backend.fund_research import (
     FundResearchService,
     _holding_symbol,
@@ -38,6 +39,61 @@ def test_weighted_median_and_risk_stats_helpers():
     assert stats["sortino"] is None  # no downside days with MAR=2%
     empty = build_risk_stats({})
     assert empty["trading_days"] == 0 and empty["sharpe"] is None
+
+
+def test_parse_manager_history_and_pingzhong_history_fields():
+    html = (
+        "<table class='w782 comm jloff'><thead><tr><th>起始期</th><th>截止期</th>"
+        "<th>基金经理</th><th>任职期间</th><th>任职回报</th></tr></thead><tbody>"
+        "<tr><td>2025-04-12</td><td>至今</td>"
+        "<td><a href='x'>萧楠</a></td><td>1年又254天</td><td class='tor grn'>-12.54%</td></tr>"
+        "<tr><td>2021-01-16</td><td>2025-04-11</td>"
+        "<td><a>萧楠</a> <a>王元春</a></td><td>4年又86天</td><td class='tor grn'>-33.20%</td></tr>"
+        "<tr><td>bad-date</td><td>至今</td><td>无名</td><td>1天</td><td>1%</td></tr>"
+        "</tbody></table>"
+        "<table><tr><th>其他表</th></tr></table>"
+    )
+    rows = parse_manager_history_html(html)
+    assert len(rows) == 2
+    assert rows[0] == {
+        "start_date": "2025-04-12",
+        "end_date": None,
+        "is_current": True,
+        "managers": ["萧楠"],
+        "tenure_text": "1年又254天",
+        "return_pct": -12.54,
+    }
+    assert rows[1]["end_date"] == "2025-04-11" and rows[1]["is_current"] is False
+    assert rows[1]["managers"] == ["萧楠", "王元春"]
+    assert rows[1]["return_pct"] == -33.2
+    assert parse_manager_history_html("<html>无表</html>") == []
+    assert parse_manager_history_html("") == []
+
+    ping = (
+        'var fS_name = "测试基金";\n'
+        'var Data_netWorthTrend = [{"x": 1797523200000, "y": 1.0}];\n'
+        'var Data_ACWorthTrend = [[1797523200000, 1.0]];\n'
+        'var Data_fluctuationScale = {"categories": ["2025-09-30", "2025-12-31"], '
+        '"series": [{"y": 169.49, "mom": "0.56%"}, {"y": 150.01, "mom": "-11.49%"}]};\n'
+        'var Data_currentFundManager = [{"name": "萧楠", "workTime": "14年又88天", '
+        '"fundSize": "175.06亿(7只基金)", "profit": {"categories": ["任期收益", "同类平均", "沪深300"], '
+        '"series": [{"data": [{"y": 272.4515}, {"y": 163.48}, {"y": 73.89}]}], "jzrq": "2026-12-21"}}];\n'
+    )
+    parsed = parse_pingzhongdata(ping)
+    assert parsed["aum"] == 150.01 and parsed["aum_date"] == "2025-12-31"
+    assert parsed["scale_history"] == [
+        {"date": "2025-09-30", "aum_yi": 169.49, "mom": "0.56%"},
+        {"date": "2025-12-31", "aum_yi": 150.01, "mom": "-11.49%"},
+    ]
+    assert parsed["managers"] == ["萧楠"]
+    detail = parsed["manager_details"][0]
+    assert detail["name"] == "萧楠"
+    assert detail["work_time"] == "14年又88天"
+    assert detail["fund_size"] == "175.06亿(7只基金)"
+    assert detail["profit_categories"] == ["任期收益", "同类平均", "沪深300"]
+    assert detail["profit_values"] == [272.4515, 163.48, 73.89]
+    assert detail["profit_date"] == "2026-12-21"
+    assert parse_pingzhongdata("var Data_currentFundManager = [];")["manager_details"] == []
 
 
 def _fund(code: str, name: str, category: str, metrics: dict, *, demo: bool = False, **kwargs) -> dict:
@@ -148,13 +204,57 @@ class FakeFunds:
         for index, day in enumerate(days):
             value = math.exp(0.0002 * index) * (1.0 + 0.01 * math.sin(index / 5.0))
             nav[day.strftime("%Y-%m-%d")] = round(value, 6)
-        return {"code": code, "cumulative_nav": nav, "is_demo": self.demo, "stale": False}
+        return {
+            "code": code,
+            "cumulative_nav": nav,
+            "manager_details": [
+                {
+                    "name": "经理甲",
+                    "work_time": "10年又20天",
+                    "fund_size": "12.30亿(2只基金)",
+                    "profit_categories": ["任期收益", "同类平均", "沪深300"],
+                    "profit_values": [25.5, 10.2, 8.8],
+                    "profit_date": "2026-12-18",
+                }
+            ],
+            "scale_history": [
+                {"date": "2026-06-30", "aum_yi": 10.5, "mom": "1.00%"},
+                {"date": "2026-09-30", "aum_yi": 12.3, "mom": "17.14%"},
+            ],
+            "is_demo": self.demo,
+            "stale": False,
+        }
 
 
 class FakeProfileProvider:
     def __init__(self) -> None:
         self.calls: list[str] = []
+        self.manager_calls: list[str] = []
         self.fail = False
+        self.fail_manager = False
+
+    def fetch_manager_history(self, code: str) -> list[dict]:
+        self.manager_calls.append(code)
+        if self.fail_manager:
+            raise RuntimeError("模拟经理变动页失败")
+        return [
+            {
+                "start_date": "2024-01-01",
+                "end_date": None,
+                "is_current": True,
+                "managers": ["经理甲"],
+                "tenure_text": "2年又350天",
+                "return_pct": 12.34,
+            },
+            {
+                "start_date": "2020-01-01",
+                "end_date": "2023-12-31",
+                "is_current": False,
+                "managers": ["经理甲", "经理乙"],
+                "tenure_text": "4年整",
+                "return_pct": -5.5,
+            },
+        ]
 
     def fetch_etf_profile(self, code: str, year: int | None = None) -> dict:
         self.calls.append(code)
@@ -297,6 +397,26 @@ def test_fund_research_real_style_box_rating_and_peers(tmp_path):
     assert len(style["holdings_preview"]) == 9
     assert "非晨星" in style["method"]
 
+    manager_profiles = body["manager_profiles"]
+    assert manager_profiles["available"] is True and manager_profiles["is_demo"] is False
+    assert manager_profiles["source"] == "eastmoney_fund"
+    assert manager_profiles["items"][0]["name"] == "经理甲"
+    assert manager_profiles["items"][0]["work_time"] == "10年又20天"
+    assert manager_profiles["items"][0]["fund_size"] == "12.30亿(2只基金)"
+    assert manager_profiles["items"][0]["profit_values"] == [25.5, 10.2, 8.8]
+    assert "全职业生涯" in manager_profiles["note"]
+    manager_history = body["manager_history"]
+    assert manager_history["available"] is True and manager_history["is_demo"] is False
+    assert len(manager_history["items"]) == 2
+    assert manager_history["items"][0]["is_current"] is True
+    assert manager_history["items"][0]["return_pct"] == 12.34
+    assert manager_history["items"][1]["managers"] == ["经理甲", "经理乙"]
+    assert any("历史任职回报不代表未来" in caveat for caveat in manager_history["caveats"])
+    scale = body["scale_history"]
+    assert scale["available"] is True and scale["is_demo"] is False
+    assert [item["date"] for item in scale["items"]] == ["2026-06-30", "2026-09-30"]
+    assert scale["items"][1]["aum_yi"] == 12.3 and scale["items"][1]["mom"] == "17.14%"
+
     rating = body["rating_explanation"]
     assert rating["not_official"] is True
     assert rating["sample_size"] == 8  # all 8 fake funds have a sharpe ratio
@@ -317,11 +437,14 @@ def test_fund_research_real_style_box_rating_and_peers(tmp_path):
     assert all("managers" in row and "aum" in row and "fee_rate" in row for row in peers["rows"])
     assert "非" in peers["note"] or "不是晨星" in peers["note"]
     assert provider.calls == ["110022"] and tencent.calls == 1
+    assert provider.manager_calls == ["110022"]
 
-    # Cached profile + quotes: repeated research does not refetch.
+    # Cached profile + quotes + manager history: repeated research does not refetch.
     again = service.research("110022")
     assert again["style_box"]["size_key"] == "large"
+    assert again["manager_history"]["available"] is True
     assert provider.calls == ["110022"] and tencent.calls == 1
+    assert provider.manager_calls == ["110022"]
 
 
 def test_fund_research_unavailable_style_cases_and_demo(tmp_path):
@@ -348,12 +471,15 @@ def test_fund_research_unavailable_style_cases_and_demo(tmp_path):
     assert "不是晨星" in bond_body["peers"]["note"]
     assert tencent.calls == 0
 
-    # Profile failure only disables the style box; risk/peers still work.
+    # Profile/manager-page failure only disables those blocks; risk/peers still work.
     provider.fail = True
+    provider.fail_manager = True
     failed = service.research("005827")
     assert failed["style_box"]["available"] is False
     assert "基金档案/持仓数据暂不可用" in failed["style_box"]["reason"]
     assert any("基金档案/持仓获取失败" in note for note in failed["data_notes"])
+    assert failed["manager_history"]["available"] is False
+    assert "基金经理变动历史暂不可用" in failed["manager_history"]["reason"]
     assert failed["risk_stats"]["trading_days"] > 500
 
     # Force-demo never calls network providers/tencent and marks demo flags.
@@ -372,6 +498,13 @@ def test_fund_research_unavailable_style_cases_and_demo(tmp_path):
     assert demo["style_box"]["is_demo"] is True and demo["style_box"]["available"] is True
     assert demo["rating_explanation"]["not_official"] is True
     assert "演示" in demo["rating_explanation"]["explanation"]
-    assert demo_provider.calls == [] and demo_tencent.calls == 0
+    assert demo["manager_profiles"]["is_demo"] is True
+    assert demo["manager_profiles"]["items"][0]["name"] in {"经理甲", "演示经理"}
+    assert demo["manager_history"]["is_demo"] is True
+    assert demo["manager_history"]["items"][0]["is_current"] is True
+    assert demo["scale_history"]["is_demo"] is True
+    assert len(demo["scale_history"]["items"]) == 5
+    assert demo_provider.calls == [] and demo_provider.manager_calls == []
+    assert demo_tencent.calls == 0
     gold = demo_service.research("000216")
     assert gold["style_box"]["available"] is False and gold["style_box"]["is_demo"] is True

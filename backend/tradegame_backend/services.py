@@ -1548,6 +1548,8 @@ class FundService:
             return {
                 "code": code,
                 "cumulative_nav": cumulative,
+                "manager_details": [],
+                "scale_history": [],
                 "is_demo": True,
                 "stale": False,
             }
@@ -1562,6 +1564,8 @@ class FundService:
                 return {
                     "code": code,
                     "cumulative_nav": cached[1].get("cumulative_nav") or {},
+                    "manager_details": cached[1].get("manager_details") or [],
+                    "scale_history": cached[1].get("scale_history") or [],
                     "is_demo": False,
                     "stale": True,
                 }
@@ -1571,6 +1575,8 @@ class FundService:
             return {
                 "code": code,
                 "cumulative_nav": dataset.get("cumulative_nav") or {},
+                "manager_details": dataset.get("manager_details") or [],
+                "scale_history": dataset.get("scale_history") or [],
                 "is_demo": False,
                 "stale": bool(stale),
             }

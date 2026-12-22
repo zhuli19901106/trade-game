@@ -491,6 +491,12 @@ def test_fund_research_endpoint(client):
     assert body["risk_stats"]["return_3y_annualized"] is not None
     assert body["rating_explanation"]["not_official"] is True
     assert "演示" in body["rating_explanation"]["explanation"]
+    assert body["manager_profiles"]["is_demo"] is True
+    assert body["manager_profiles"]["items"][0]["name"] == "演示经理"
+    assert body["manager_history"]["is_demo"] is True
+    assert body["manager_history"]["items"][0]["is_current"] is True
+    assert body["scale_history"]["is_demo"] is True
+    assert len(body["scale_history"]["items"]) == 5
     assert body["style_box"]["is_demo"] is True
     assert body["style_box"]["available"] is True
     assert body["style_box"]["size_key"] in {"large", "mid", "small"}

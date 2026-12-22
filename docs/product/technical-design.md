@@ -734,6 +734,18 @@ MarketStatus:
 - **测试/实测**：`backend/tests/test_fund_search_my.py` 4 项（载荷过滤/ETF 标记；本地+远程合并/缓存/失败回退；force_demo 不触网与禁止非样本添加；我的基金增删/持久化重启/幂等/ETF 拒绝/非法/30 上限/损坏文件）与 `test_api.py::test_funds_search_and_my_endpoints`；全量 pytest **111 passed**、test:ui 6/6、build 通过；真实 009265/023456/510300 探针与 Electron 实测见 D-066。
 - **局限**：搜索接口可能限流/改版；远程最新净值滞后、以详情为准；场内 ETF 不加入；我的基金仅在 `data/funds/my_funds.json` 未纳入备份 v1；jbgk 失败时分类可能「其他」、费率 null；样本分位/教学星级随我的基金增删变化，非晨星评级；经理/规模历史待 S5-010。
 
+### 3.63 基金经理任职/变更历史、经理概况与规模变动历史（S5-010，D-067）
+- **解析（`fund_data.py`）**：`parse_pingzhongdata` 增 `scale_history`（遍历 `Data_fluctuationScale.categories/series` 输出 `{date,aum_yi,mom}` 保留顺序；`aum/aum_date` 仍取最后一期）与 `manager_details`（`Data_currentFundManager[]`：`name/work_time(workTime)/fund_size(fundSize)/profit_categories/profit_values(profit.series[0].data[].y)/profit_date(jzrq)`，profit 值保留源站百分点数值；`managers` 姓名去重兼容旧测试）；`fetch_fund` 返回两字段。`_html_cell_text` + `parse_manager_history_html(html)`：选包含 起始期/截止期/基金经理/任职回报 的 `<table>`，逐 `<tr>` 取 5 个 `<td>`；起始期须 `YYYY-MM-DD`；经理名取 `<a>` 文本（空则按 `、,，\s` 拆分）；截止期含「至今」或空/-- → `end_date=None,is_current=True`；任职回报提取带符号数字为百分点 float，缺失 None；空/坏页面返回 `[]`。
+- **数据获取/缓存**：`EastmoneyEtfProvider.JJJL_URL="https://fundf10.eastmoney.com/jjjl_{code}.html"`，`fetch_manager_history(code)` 通过 `_get(..., attempts=2)` 抓取并解析；`FundService.research_series` 返回 `manager_details`/`scale_history`（真实数据集透传，stale 缓存也透传；演示 payload 为空列表）；`FundResearchService._manager_cache`（6h/交易-24h/休市，`_manager_history_for` 失败有缓存回退 `stale`；不写 registry 健康，避免可选经理页失败冷却主基金数据源）。
+- **研究响应区块（`FundResearchService.research`）**：
+  - `manager_profiles`：`available/items[{name,work_time,fund_size,profit_categories,profit_values,profit_date}]/source/source_label/is_demo/stale/reason/note`；真实序列回退演示（`series_info.is_demo and not selected.is_demo`）→ unavailable+原因；无详情但有总览经理姓名时生成姓名占位项（其余 null）并改 note 说明不补字段；note 固定说明全职业生涯/在管规模可能含共管基金/源站展示百分比/非官方认证。
+  - `manager_history`：`available/items[{start_date,end_date,is_current,managers,tenure_text,return_pct}]/source/source_label/is_demo/stale/reason/caveats`；失败或空记录 unavailable+原因，不阻断其余模块；`MANAGER_CAVEATS` 2 条（本基金层面任职区间/历史回报不代表未来/经理变更影响风格/多经理共管重叠/公告为准）。
+  - `scale_history`：`available/items[{date,aum_yi,mom}]/source/source_label/is_demo/stale/reason/note`；真实序列回退演示时 unavailable；note 说明近 5 季度/季度披露滞后/与净值日期不同步。
+  - 演示模式：`_demo_manager_profiles`（selected.managers 或「演示经理」，从业年限/在管规模/三档收益用 crc32+rng 确定性生成）、`_demo_manager_history`（2 段：2024-03-01 至今现任、2019-06-01~2024-02-29）、`_demo_scale_history`（2025-09-30~2026-09-30 五季度随机游走+mom），全部 `is_demo=true`、`source=demo`，不触网；`caveats` 最后一条更新为经理/规模/费率综合局限。
+- **前端**：`types.ts` 新增 `FundManagerProfileItem/FundManagerProfilesBlock/FundManagerHistoryItem/FundManagerHistoryBlock/FundScaleHistoryItem/FundScaleHistoryBlock` 并加入 `FundResearchResponse`；`FundResearchPanel.tsx` 在风格箱后、同类对比前插「经理与规模历史」：区块级演示/缓存徽标；双列（左经理卡：姓名/从业年限/在管规模/三档收益按百分点 `${v>0?'+':''}${v.toFixed(2)}%` 红涨绿跌/源站日期/note+来源；右规模条形：按最大 aum 归一化宽度 + 日期/亿元/环比 mom 着色，空态 callout + note+来源）；下方经理变动表（列 起始期/截止期/经理/任职期间/任职回报，当前行 `.selected-row` + `.manager-current-badge` 现任，`end_date ?? '至今'`，回报带符号百分比，来源+折叠 caveats）；`styles.css` 追加 `.research-subhead/.manager-card*/.manager-profit-row/.scale-history*/.manager-history-table/.manager-current-badge`；smoke `#/funds` 断言加「经理与规模历史」「基金经理变动一览」。
+- **测试/实测**：`test_fund_research.py::test_parse_manager_history_and_pingzhong_history_fields`；真实服务测试新增三块断言、缓存不重复调用 `fetch_manager_history`、经理页失败降级；demo 测试三块 is_demo 且 provider/manager 调用为空；`test_api.py::test_fund_research_endpoint` 断言三块演示数据。全量 pytest **112 passed**、test:ui 6/6、build、smoke 20/20；真实 110022 与 Electron 实测值见 D-067。
+- **局限**：规模历史仅 5 个季度；经理源站字段/百分比非官方认证；在管规模含共管基金；jjjl 页面可能改版/失败；经理变动区间单基金层面、共管重叠；历史回报不代表未来；演示仅流程；不构成投资建议。
+
 ## 4. 前端设计
 
 ### 4.1 页面与路由

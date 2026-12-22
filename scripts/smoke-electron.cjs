@@ -80,7 +80,7 @@ const ROUTES = [
   },
   {
     hash: '#/funds',
-    expect: 'funds comparison page + deep research panel (风格箱/同类对比/星级解释)',
+    expect: 'funds comparison page + deep research panel (风格箱/经理与规模历史/同类对比/星级解释)',
     wait: 6500,
     check: `(() => {
       const active = document.querySelector('.sidebar-nav .nav-item.active')?.textContent.replace(/\\s+/g, ' ').trim() || '';
@@ -88,7 +88,7 @@ const ROUTES = [
       const research = !!document.querySelector('.fund-research-panel');
       const searchBox = !!document.querySelector('.fund-search-input input');
       return {
-        ok: active.includes('基金') && text.includes('基金对比表') && research && searchBox && text.includes('简化风格箱') && text.includes('同类对比') && text.includes('教学星级解释'),
+        ok: active.includes('基金') && text.includes('基金对比表') && research && searchBox && text.includes('简化风格箱') && text.includes('经理与规模历史') && text.includes('基金经理变动一览') && text.includes('同类对比') && text.includes('教学星级解释'),
         active, research, searchBox,
       };
     })()`,

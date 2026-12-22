@@ -27,7 +27,7 @@ from typing import Any
 import pandas as pd
 import requests
 
-from .fund_data import parse_fee_html, parse_pingzhongdata
+from .fund_data import parse_fee_html, parse_manager_history_html, parse_pingzhongdata
 from .providers import ProviderError
 
 USER_AGENT = (
@@ -365,6 +365,7 @@ class EastmoneyEtfProvider:
     PINGZHONG_URL = "https://fund.eastmoney.com/pingzhongdata/{code}.js"
     JBGK_URL = "https://fundf10.eastmoney.com/jbgk_{code}.html"
     FEE_URL = "https://fundf10.eastmoney.com/jjfl_{code}.html"
+    JJJL_URL = "https://fundf10.eastmoney.com/jjjl_{code}.html"
     HOLDINGS_URL = "https://fundf10.eastmoney.com/FundArchivesDatas.aspx"
     INDEX_KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 
@@ -500,6 +501,15 @@ class EastmoneyEtfProvider:
             "holdings": holdings,
             "notes": notes,
         }
+
+    def fetch_manager_history(self, code: str) -> list[dict[str, Any]]:
+        response = self._get(
+            self.JJJL_URL.format(code=code),
+            referer=f"https://fundf10.eastmoney.com/jjjl_{code}.html",
+            attempts=2,
+        )
+        response.encoding = "utf-8"
+        return parse_manager_history_html(response.text or "")
 
     def fetch_index_kline(self, index_symbol: str, bars: int = 800) -> dict[str, Any]:
         if index_symbol.startswith("sh."):

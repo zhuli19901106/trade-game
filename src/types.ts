@@ -1076,6 +1076,63 @@ export interface FundStyleBox {
   reason: string | null;
 }
 
+export interface FundManagerProfileItem {
+  name: string;
+  work_time: string | null;
+  fund_size: string | null;
+  profit_categories: string[];
+  profit_values: (number | null)[];
+  profit_date: string | null;
+}
+
+export interface FundManagerProfilesBlock {
+  available: boolean;
+  items: FundManagerProfileItem[];
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  stale: boolean;
+  reason: string | null;
+  note: string;
+}
+
+export interface FundManagerHistoryItem {
+  start_date: string;
+  end_date: string | null;
+  is_current: boolean;
+  managers: string[];
+  tenure_text: string | null;
+  return_pct: number | null;
+}
+
+export interface FundManagerHistoryBlock {
+  available: boolean;
+  items: FundManagerHistoryItem[];
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  stale: boolean;
+  reason: string | null;
+  caveats: string[];
+}
+
+export interface FundScaleHistoryItem {
+  date: string;
+  aum_yi: number | null;
+  mom: string | null;
+}
+
+export interface FundScaleHistoryBlock {
+  available: boolean;
+  items: FundScaleHistoryItem[];
+  source: string | null;
+  source_label: string | null;
+  is_demo: boolean;
+  stale: boolean;
+  reason: string | null;
+  note: string;
+}
+
 export interface FundPeerRank {
   rank: number;
   total: number;
@@ -1131,6 +1188,9 @@ export interface FundResearchResponse {
   risk_stats: FundRiskStats;
   rating_explanation: FundRatingExplanation;
   style_box: FundStyleBox;
+  manager_profiles: FundManagerProfilesBlock;
+  manager_history: FundManagerHistoryBlock;
+  scale_history: FundScaleHistoryBlock;
   peers: FundPeers;
   data_notes: string[];
   caveats: string[];

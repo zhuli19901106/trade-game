@@ -365,6 +365,192 @@ export function FundResearchPanel({ code }: { code: string }) {
           <div className="fund-research-section">
             <div className="sub-panel-title">
               <Users size={14} className="accent-icon" />
+              经理与规模历史
+              {data.manager_profiles.is_demo && <span className="badge badge-demo">经理资料 · 演示</span>}
+              {data.manager_history.is_demo && <span className="badge badge-demo">任职历史 · 演示</span>}
+              {data.scale_history.is_demo && <span className="badge badge-demo">规模历史 · 演示</span>}
+              {data.manager_history.stale && <span className="badge badge-warn">经理历史 · 缓存</span>}
+              {data.scale_history.stale && <span className="badge badge-warn">规模历史 · 缓存</span>}
+            </div>
+            <div className="fund-research-two-col">
+              <div>
+                <div className="research-subhead">现任基金经理（源站展示口径）</div>
+                {data.manager_profiles.available && data.manager_profiles.items.length > 0 ? (
+                  <div className="manager-card-grid">
+                    {data.manager_profiles.items.map((manager) => (
+                      <div key={manager.name} className="manager-card">
+                        <div className="manager-card-head">
+                          <strong>{manager.name}</strong>
+                          <span className="muted small-text">
+                            从业年限（源站文本）：{manager.work_time ?? '—'}
+                          </span>
+                        </div>
+                        <div className="muted small-text">
+                          在管规模（源站，可能含共管基金）：{manager.fund_size ?? '—'}
+                        </div>
+                        {manager.profit_categories.length > 0 && (
+                          <div className="manager-profit-row">
+                            {manager.profit_categories.map((category, index) => {
+                              const value = manager.profit_values[index];
+                              const valueClass =
+                                value == null ? '' : value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
+                              return (
+                                <span key={`${category}-${index}`}>
+                                  {category}{' '}
+                                  <b className={`num ${valueClass}`}>
+                                    {value != null
+                                      ? `${value > 0 ? '+' : ''}${value.toFixed(2)}%`
+                                      : '—'}
+                                  </b>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {manager.profit_date && (
+                          <div className="muted small-text">源站数据日期 {manager.profit_date}</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="callout">
+                    {data.manager_profiles.reason ?? '暂无现任基金经理详情。'}
+                  </div>
+                )}
+                <p className="footnote">
+                  {data.manager_profiles.note}
+                  {data.manager_profiles.source_label
+                    ? ` 来源：${data.manager_profiles.source_label}。`
+                    : ''}
+                </p>
+              </div>
+              <div>
+                <div className="research-subhead">规模变动（近 5 个季度，净资产规模）</div>
+                {data.scale_history.available && data.scale_history.items.length > 0 ? (
+                  <div className="scale-history">
+                    {(() => {
+                      const maxAum = Math.max(
+                        ...data.scale_history.items.map((item) => item.aum_yi ?? 0),
+                        1,
+                      );
+                      return data.scale_history.items.map((item) => {
+                        const width =
+                          item.aum_yi != null
+                            ? Math.max(4, Math.min(100, (item.aum_yi / maxAum) * 100))
+                            : 0;
+                        const momClass = item.mom == null
+                          ? 'muted'
+                          : item.mom.startsWith('-')
+                            ? 'down'
+                            : 'up';
+                        return (
+                          <div className="scale-history-row" key={item.date}>
+                            <span className="num small-text">{item.date}</span>
+                            <div className="scale-history-bar" aria-hidden="true">
+                              <span style={{ width: `${width}%` }} />
+                            </div>
+                            <span className="num small-text">
+                              {item.aum_yi != null ? `${item.aum_yi.toFixed(2)} 亿` : '—'}
+                            </span>
+                            <span className={`num small-text ${momClass}`}>
+                              {item.mom ?? '—'}
+                            </span>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                ) : (
+                  <div className="callout">
+                    {data.scale_history.reason ?? '暂无规模变动历史。'}
+                  </div>
+                )}
+                <p className="footnote">
+                  {data.scale_history.note}
+                  {data.scale_history.source_label
+                    ? ` 来源：${data.scale_history.source_label}。`
+                    : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="research-subhead">
+              基金经理变动一览
+              {data.manager_history.available && (
+                <span className="muted small-text">
+                  共 {data.manager_history.items.length} 段任职记录，共管区间按多经理列示
+                </span>
+              )}
+            </div>
+            {data.manager_history.available && data.manager_history.items.length > 0 ? (
+              <div className="table-scroll">
+                <table className="data-table manager-history-table">
+                  <thead>
+                    <tr>
+                      <th>起始期</th>
+                      <th>截止期</th>
+                      <th>基金经理</th>
+                      <th>任职期间</th>
+                      <th className="align-right">任职回报</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.manager_history.items.map((row, index) => (
+                      <tr
+                        key={`${row.start_date}-${index}`}
+                        className={row.is_current ? 'selected-row' : ''}
+                      >
+                        <td className="num">{row.start_date}</td>
+                        <td className="num">
+                          {row.end_date ?? '至今'}
+                          {row.is_current && (
+                            <span className="badge badge-live manager-current-badge">现任</span>
+                          )}
+                        </td>
+                        <td>{row.managers.length > 0 ? row.managers.join('、') : '—'}</td>
+                        <td>{row.tenure_text ?? '—'}</td>
+                        <td
+                          className={`align-right num ${
+                            row.return_pct == null
+                              ? ''
+                              : row.return_pct > 0
+                                ? 'up'
+                                : row.return_pct < 0
+                                  ? 'down'
+                                  : 'flat'
+                          }`}
+                        >
+                          {row.return_pct != null
+                            ? `${row.return_pct > 0 ? '+' : ''}${row.return_pct.toFixed(2)}%`
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="callout">
+                {data.manager_history.reason ?? '暂无基金经理变动记录。'}
+              </div>
+            )}
+            <p className="footnote">
+              来源：{data.manager_history.source_label ?? '—'}。
+            </p>
+            <details className="etf-details">
+              <summary>经理变动口径与局限（{data.manager_history.caveats.length} 条）</summary>
+              <ul className="plain-list">
+                {data.manager_history.caveats.map((caveat, index) => (
+                  <li key={index}>{caveat}</li>
+                ))}
+              </ul>
+            </details>
+          </div>
+
+          <div className="fund-research-section">
+            <div className="sub-panel-title">
+              <Users size={14} className="accent-icon" />
               同类对比：经理 / 规模 / 费率 / 风险收益
               <span className="muted small-text">{data.peers.label}</span>
             </div>

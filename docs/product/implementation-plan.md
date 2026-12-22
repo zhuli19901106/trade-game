@@ -155,6 +155,13 @@
 
 ## 5. 交付进展记录
 
+### 2026-12-22 · 基金经理任职/规模变动历史（S5-010，D-067）
+
+- **后端**：`fund_data.py` `parse_pingzhongdata` 增 `manager_details`（workTime/fundSize/profit 三档）与 `scale_history`（近 5 季度）；新增 `parse_manager_history_html` 解析 jjjl「基金经理变动一览」；`fetch_fund`/`research_series` 透传字段；`EastmoneyEtfProvider.fetch_manager_history`；`FundResearchService` 新增 `_manager_cache`（6h/24h，可回退 stale）、`_manager_profiles_block/_manager_history_block/_scale_history_block` 与演示确定性生成，研究响应新增 `manager_profiles/manager_history/scale_history`（available/reason/source/is_demo/stale/note/caveats）。
+- **前端/词典**：`types.ts` 新增经理/规模块类型；`FundResearchPanel` 在风格箱与同类对比之间新增「经理与规模历史」：现任经理卡（从业年限/在管规模/任期收益·同类平均·沪深300，源站口径提示）、近 5 季度规模条形与环比、基金经理变动表（现任高亮、来源与 caveats 折叠）；`styles.css` 同步；smoke `#/funds` 断言补充；词典保持 72 条/8 类（更新说明）。
+- **测试/实测**：新增 `test_parse_manager_history_and_pingzhong_history_fields` 并扩展 research 真实/demo/失败与端点测试；全量 pytest **112 passed**；test:ui 6/6；build 通过。真实 110022：萧楠 14年又88天 / 175.06亿(7只基金) / 任期收益 +272.45%、同类平均 +163.48%、沪深300 +73.89%（2026-12-21）；经理变动 7 行（2025-04-12 至今现任 1年又254天 -12.54% 等）；规模 169.49→101.09 亿（5 季度）；Electron 实测区块文案/条形/7 行表/当前行高亮正常，`smoke:electron` 20/20。
+- **局限**：规模仅 5 季度；经理源站展示文本/百分比非官方认证，在管规模可能含共管基金；jjjl 页面失败仅该块不可用；经理变动为单基金层面且共管重叠；历史回报不代表未来；不构成投资建议。
+
 ### 2026-12-22 · 任意基金搜索与「我的基金」（S5-009，D-066）
 
 - **后端**：`fund_data.py` 新增 `is_etf_fund_name`/`parse_fund_search_payload`（过滤非基金/空 FundBaseInfo、保留 ETF 标 is_etf、去重）与 `EastmoneyFundProvider.search_funds/fetch_basic_meta`；`services.py` 新增 `map_fund_category/map_fund_risk/_default_demo_params`、`FUND_CATEGORY_ORDER` 增「其他」、`fee_rate` 可空（不补 0）；`FundService` 增加 `data/funds/my_funds.json` 存储（≤30、原子写、容错、去重）、`search_funds`（本地+远程合并/缓存/远程失败仅本地）、`add_my_fund`（6 位校验/幂等/30 上限/ETF 拒绝/force_demo 禁非样本/真实取价与档案）、`remove_my_fund`、`find_raw_fund`、`my_fund_codes`；overview 合并样本+我的基金并输出 `my_fund_codes`/`is_custom`，星级/免责声明动态 N 提示；`FundResearchService`/`research_series` 改用 `find_raw_fund`；API `GET /api/funds/search`、`POST /api/funds/my`、`DELETE /api/funds/my/{code}`（`schemas.FundMyRequest`）。

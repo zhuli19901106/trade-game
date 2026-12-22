@@ -9427,3 +9427,91 @@ tr.clickable-row:focus-visible {
   color: #7dd3fc;
   line-height: 1.5;
 }
+
+/* ------------------------------------------------------------------ */
+/* Fund manager & scale history (S5-010)                              */
+/* ------------------------------------------------------------------ */
+
+.research-subhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin: 10px 0 6px;
+}
+
+.manager-card-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.manager-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.manager-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.manager-profit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.manager-profit-row b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.manager-current-badge {
+  margin-left: 6px;
+}
+
+.scale-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scale-history-row {
+  display: grid;
+  grid-template-columns: 84px minmax(60px, 1fr) 82px 62px;
+  gap: 8px;
+  align-items: center;
+}
+
+.scale-history-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
+  overflow: hidden;
+}
+
+.scale-history-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #38bdf8;
+}
+
+.manager-history-table td {
+  white-space: nowrap;
+}

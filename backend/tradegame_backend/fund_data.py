@@ -113,22 +113,62 @@ def parse_pingzhongdata(text: str) -> dict[str, Any]:
 
     aum: float | None = None
     aum_date: str | None = None
+    scale_history: list[dict[str, Any]] = []
     scale = _grab_js_json(text, "Data_fluctuationScale")
     if isinstance(scale, dict):
         categories = scale.get("categories") or []
         series = scale.get("series") or []
+        for index, category in enumerate(categories):
+            day = str(category or "").strip()
+            point = series[index] if index < len(series) and isinstance(series[index], dict) else {}
+            if not day:
+                continue
+            scale_history.append(
+                {
+                    "date": day,
+                    "aum_yi": _opt_float(point.get("y")),
+                    "mom": str(point.get("mom") or "").strip() or None,
+                }
+            )
         if categories and series and isinstance(series[-1], dict):
             aum = _opt_float(series[-1].get("y"))
             aum_date = str(categories[-1]) if categories[-1] else None
 
     managers: list[str] = []
+    manager_details: list[dict[str, Any]] = []
     raw_managers = _grab_js_json(text, "Data_currentFundManager")
     if isinstance(raw_managers, list):
         for item in raw_managers:
-            if isinstance(item, dict):
-                manager_name = str(item.get("name") or "").strip()
-                if manager_name and manager_name not in managers:
-                    managers.append(manager_name)
+            if not isinstance(item, dict):
+                continue
+            manager_name = str(item.get("name") or "").strip()
+            if not manager_name:
+                continue
+            if manager_name not in managers:
+                managers.append(manager_name)
+            profit = item.get("profit") if isinstance(item.get("profit"), dict) else {}
+            profit_categories = [
+                str(category) for category in (profit.get("categories") or []) if category is not None
+            ]
+            profit_values: list[float | None] = []
+            series = profit.get("series") or []
+            if isinstance(series, list) and series and isinstance(series[0], dict):
+                points = series[0].get("data") or []
+                if isinstance(points, list):
+                    for point in points:
+                        profit_values.append(
+                            _opt_float(point.get("y")) if isinstance(point, dict) else None
+                        )
+            manager_details.append(
+                {
+                    "name": manager_name,
+                    "work_time": str(item.get("workTime") or "").strip() or None,
+                    "fund_size": str(item.get("fundSize") or "").strip() or None,
+                    "profit_categories": profit_categories,
+                    "profit_values": profit_values,
+                    "profit_date": str(profit.get("jzrq") or "").strip() or None,
+                }
+            )
 
     return {
         "name": name,
@@ -136,7 +176,9 @@ def parse_pingzhongdata(text: str) -> dict[str, Any]:
         "cumulative_nav": cumulative_nav,
         "aum": aum,
         "aum_date": aum_date,
+        "scale_history": scale_history,
         "managers": managers,
+        "manager_details": manager_details,
     }
 
 
@@ -192,6 +234,65 @@ def parse_fund_search_payload(payload: Any, limit: int = 10) -> list[dict[str, A
         if len(items) >= max(1, int(limit)):
             break
     return items
+
+
+def _html_cell_text(raw: str | None) -> str:
+    text = re.sub(r"<[^>]+>", " ", raw or "")
+    text = text.replace("&nbsp;", " ").replace("&amp;", "&")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def parse_manager_history_html(html: str) -> list[dict[str, Any]]:
+    """Parse the fund-level manager change table from ``jjjl_{code}.html``."""
+    text = html or ""
+    target: str | None = None
+    for table in re.findall(r"<table[^>]*>(.*?)</table>", text, re.S | re.I):
+        if "起始期" in table and "截止期" in table and "基金经理" in table and "任职回报" in table:
+            target = table
+            break
+    if target is None:
+        return []
+    rows: list[dict[str, Any]] = []
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", target, re.S | re.I):
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", row, re.S | re.I)
+        if len(cells) < 5:
+            continue
+        start_date = _html_cell_text(cells[0])
+        end_text = _html_cell_text(cells[1])
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", start_date):
+            continue
+        names = [
+            _html_cell_text(name)
+            for name in re.findall(r"<a[^>]*>(.*?)</a>", cells[2], re.S | re.I)
+            if _html_cell_text(name)
+        ]
+        if not names:
+            names = [
+                part
+                for part in re.split(r"[、,，\s]+", _html_cell_text(cells[2]))
+                if part
+            ]
+        is_current = "至今" in end_text or end_text in ("", "--", "—")
+        end_date = None if is_current else (
+            end_text if re.fullmatch(r"\d{4}-\d{2}-\d{2}", end_text) else None
+        )
+        tenure_text = _html_cell_text(cells[3]) or None
+        return_text = _html_cell_text(cells[4])
+        match = re.search(r"-?[\d.]+", return_text.replace(",", ""))
+        return_pct = _opt_float(match.group(0)) if match else None
+        if not names and not tenure_text:
+            continue
+        rows.append(
+            {
+                "start_date": start_date,
+                "end_date": end_date,
+                "is_current": is_current,
+                "managers": names,
+                "tenure_text": tenure_text,
+                "return_pct": return_pct,
+            }
+        )
+    return rows
 
 
 def parse_lsjz_payload(payload: Any) -> list[dict[str, Any]]:
@@ -381,7 +482,9 @@ class EastmoneyFundProvider:
             "cumulative_nav": cumulative_nav,
             "aum": parsed.get("aum"),
             "aum_date": parsed.get("aum_date"),
+            "scale_history": parsed.get("scale_history") or [],
             "managers": parsed.get("managers") or [],
+            "manager_details": parsed.get("manager_details") or [],
             "fees": fees,
             "latest_rows": len(latest_rows),
         }
