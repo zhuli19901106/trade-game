@@ -222,6 +222,19 @@ const ROUTES = [
     })()`,
   },
   {
+    hash: '#/assistant',
+    expect: 'AI assistant page (sessions, welcome/composer, tools & skills entry)',
+    wait: 2200,
+    check: `(() => {
+      const active = document.querySelector('.sidebar-nav .nav-item.active')?.textContent.replace(/\\s+/g, ' ').trim() || '';
+      const text = document.body.innerText;
+      return {
+        ok: active.includes('AI 助手') && !!document.querySelector('.assistant-page') && !!document.querySelector('.ai-session-panel') && !!document.querySelector('.ai-composer textarea') && text.includes('AI 助手') && text.includes('模型与技能'),
+        active,
+      };
+    })()`,
+  },
+  {
     hash: '#/settings',
     expect: 'settings: backup panel, diagnostics panel, performance panel, a11y panel, 11 provider rows',
     wait: 2200,

@@ -302,3 +302,69 @@ class BacktestRequest(BaseModel):
     respect_price_limits: bool = True
     include_mistake_comparison: bool = True
     risk_free_rate: float = Field(default=0.02, ge=0.0, le=0.2)
+
+
+# ---------------------------------------------------------------------------
+# AI assistant / MCP (PLT-006)
+# ---------------------------------------------------------------------------
+
+
+class AiProfileCreateRequest(BaseModel):
+    name: str = Field(default="新模型配置", max_length=60)
+    base_url: str = Field(default="https://api.openai.com/v1", max_length=300)
+    api_key: str | None = Field(default=None, max_length=500)
+    model: str = Field(default="", max_length=120)
+    temperature: float = Field(default=0.3, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, ge=1, le=200000)
+    context_window: int = Field(default=0, ge=0, le=4000000)
+
+
+class AiProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, max_length=60)
+    base_url: str | None = Field(default=None, max_length=300)
+    api_key: str | None = Field(default=None, max_length=500)
+    clear_api_key: bool = False
+    activate: bool = False
+    model: str | None = Field(default=None, max_length=120)
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, ge=1, le=200000)
+    context_window: int | None = Field(default=None, ge=0, le=4000000)
+
+
+class AiConfigUpdateRequest(BaseModel):
+    active_profile_id: str | None = None
+    max_steps: int | None = None
+    disabled_skills: list[str] | None = None
+
+
+class AiDiscoverRequest(BaseModel):
+    profile_id: str | None = None
+    base_url: str | None = Field(default=None, max_length=300)
+    api_key: str | None = Field(default=None, max_length=500)
+
+
+class AiSkillImportRequest(BaseModel):
+    filename: str = Field(default="", max_length=200)
+    content_base64: str = Field(default="", max_length=4000000)
+
+
+class AiSkillToggleRequest(BaseModel):
+    enabled: bool = True
+
+
+class AiSessionCreateRequest(BaseModel):
+    title: str = Field(default="新对话", max_length=80)
+
+
+class AiSessionRenameRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+
+
+class AiChatRequest(BaseModel):
+    session_id: str | None = None
+    message: str = Field(default="", max_length=12000)
+    context: str | None = Field(default=None, max_length=2000)
+    profile_id: str | None = None
+    skill: str | None = Field(default=None, max_length=80)
+    max_steps: int | None = None
+    stream: bool = True

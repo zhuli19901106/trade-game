@@ -16,6 +16,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
+from .ai import AiService
 from .cache import KlineCache
 from .catalog import (
     get_pinyin,
@@ -2995,6 +2996,7 @@ class AppServices:
             self.experiments,
             self.funds,
         )
+        self.ai = AiService(self)
 
     def diagnostics_bundle(self, limit: int = 100) -> dict[str, Any]:
         return build_bundle(self, limit)

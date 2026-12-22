@@ -43,8 +43,8 @@
 |  | 5.2 | 可转债 / 期货基差 | M–L | 双低与条款、基差/展期/主力拼接（⏸ 衍生品暂缓） | ⏸ 暂缓 |
 |  | 5.3 | 期权 T 型报价/IV/Greeks | M–L | 期权链、BS 定价、波动率微笑（⏸ 衍生品暂缓） | ⏸ 暂缓 |
 |  | 5.4 | 多市场与宏观日历 | M–L | 港股/美股指数与行情、财经日历 | ⏳ |
-| **Phase 6** | 6.1 | 打包/更新/诊断 | M–L | Windows 安装包、数据迁移、诊断包 | 🟡 打包/更新/数据升级备份已完成（D-071）；AI 助手待做 |
-|  | 6.2 | 可溯源 AI 助手 | L | 复盘草稿、自然语言选股→可复现条件、引用来源 | ⏳ |
+| **Phase 6** | 6.1 | 打包/更新/诊断 | M–L | Windows 安装包、数据迁移、诊断包 | ✅ 打包/更新/数据升级备份已完成（D-071） |
+|  | 6.2 | 可溯源 AI 助手 | L | 复盘草稿、自然语言选股→可复现条件、引用来源 | ✅ AI 助手/工具/技能/MCP（D-072） |
 
 ---
 
@@ -154,6 +154,15 @@
 ---
 
 ## 5. 交付进展记录
+
+### 2026-12-22 · AI 助手、模型配置、只读工具/技能与 MCP（PLT-006，D-072）
+
+- **后端**：新增 `backend/tradegame_backend/ai/`：`AiConfigStore`（多配置/DPAPI 密钥/探测记录）、`OpenAIModelClient`（`/models` + 流式 `/chat/completions` + tool_calls 累积）、`SkillLibrary`（9 内置 SKILL.md + zip 导入/校验/启停/删除）、`ToolRegistry`（49 个只读工具、统一 meta/裁剪/错误信封）、`SessionStore`（`data/ai/sessions/ais_*.json`）、`AiService`（历史裁剪、系统提示+技能目录+页面上下文、工具循环≤12 步、SSE 事件、sources、MCP 分发）；`AiService` 挂 `AppServices.ai`；schema/API 新增 `/api/ai/config|profiles|models/discover|skills*|tools|mcp/info|sessions*|chat`、`/api/mcp` 与 `/mcp`；`scripts/build-ai-glossary.mjs` 生成 72 条词典索引。
+- **前端**：`AssistantPage.tsx`（会话列表/新建/删除、SSE 流式、工具轨迹、来源 chips、快捷提示、上下文 chip、技能下拉、停止生成、设置弹窗）+ `AssistantSettings.tsx`（模型多配置/探测/掩码/清除密钥、技能查看/启停/删除/zip 导入、MCP 端点/配置示例/工具分组）+ `types.ts`/`styles.css`；`App.tsx` 导航 9 项（G+1..9）、`#/assistant` 路由、标题栏「问 AI」带当前页面上下文；`CommandPalette` 加 AI 页面项；`SettingsPage` 路线图/本地存储更新。
+- **打包/安全**：`pyproject.toml` 加 `httpx>=0.28`；PyInstaller spec datas 增 `ai/builtin_skills` 与 `ai/glossary_index.json`；`build-installer.cjs` 自动同步 AI 词典；`data/ai/**` 不进备份 v2/诊断包/日志；工具全部只读。
+- **测试/实测**：`backend/tests/test_ai.py` 6 项（配置/探测/DPAPI、OpenAI 流式解析、技能安全、工具覆盖与只读、Agent SSE/sources/max_steps/未配置、会话与 MCP）；`test:ui` 加第 7 项（AI 词典与 glossary.ts 同步）；全量 pytest **120 passed**、test:ui **7/7**、build 通过；Electron + 本地 Mock OpenAI 服务实测未配置欢迎态→保存 Mock 配置（DPAPI 密文/界面掩码）→工具调用轨迹+流式回答+来源→模型探测 2 个模型→MCP 分组/端点→标题栏「问 AI」上下文；smoke 21 路由；重新构建安装包（含 AI 资源）并验证（详见 `docs/product/ai-assistant-plan.md`）。
+- **文档**：`docs/product/ai-assistant-plan.md`、decisions D-072、technical-design 3.68、work-items PLT-006、README/AGENTS/教程 00/08/SettingsPage/packaging 说明同步。
+- **局限**：依赖用户配置模型质量，存在误读/幻觉风险（已用只读工具+来源 meta+技能规则降低，尚无自动幻觉评测集）；MCP 仅本机 HTTP 无鉴权/无 stdio 启动器/端口随会话变化；无 AI 写操作（设计如此）；AI 配置/会话/技能不进备份；不内置模型或 API Key。
 
 ### 2026-12-22 · Windows NSIS 安装包与安装器更新模式（PLT-001 / PLT-002，D-071）
 

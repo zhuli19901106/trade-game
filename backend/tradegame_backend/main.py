@@ -3,11 +3,13 @@ from __future__ import annotations
 import os
 import time
 
-from fastapi import FastAPI, Request
+from typing import Any
+
+from fastapi import Body, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import router
+from .api import handle_mcp_request, router
 from .config import APP_NAME, APP_VERSION, Settings
 from .errors import ServiceError
 from .services import AppServices
@@ -135,6 +137,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     app.include_router(router)
+
+    @app.post("/mcp")
+    async def mcp_root(request: Request, payload: Any = Body(...)) -> Any:
+        return await handle_mcp_request(request, payload)
+
     return app
 
 

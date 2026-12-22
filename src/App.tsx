@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import {
   Bell,
   BookOpen,
+  Bot,
   CandlestickChart,
   FlaskConical,
   Keyboard,
@@ -31,6 +32,7 @@ import type { LabTab } from './pages/LabPage';
 import { BacktestPage } from './pages/BacktestPage';
 import { DailyPage } from './pages/DailyPage';
 import { LearnPage } from './pages/LearnPage';
+import { AssistantPage } from './pages/AssistantPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { CommandPalette } from './components/CommandPalette';
 import { ShortcutHelp } from './components/ShortcutHelp';
@@ -50,6 +52,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'backtest', label: '策略回测', icon: TrendingUp, path: '/backtest' },
   { key: 'daily', label: '日常', icon: ListChecks, path: '/daily' },
   { key: 'learn', label: '学习中心', icon: BookOpen, path: '/learn' },
+  { key: 'assistant', label: 'AI 助手', icon: Bot, path: '/assistant' },
   { key: 'settings', label: '设置', icon: Settings, path: '/settings' },
 ];
 
@@ -63,6 +66,7 @@ const PAGE_TITLES: Record<string, string> = {
   daily: '日常',
   learn: '学习中心',
   glossary: '学习中心 · 概念词典',
+  assistant: 'AI 助手',
   settings: '设置与数据源',
 };
 
@@ -195,6 +199,11 @@ function App() {
   } else if (first === 'glossary') {
     // 兼容旧版口径词典链接（#/glossary/:id）：统一落到学习中心的概念词典视图
     page = <LearnPage view="glossary" glossaryId={route.segments[1]} />;
+  } else if (first === 'assistant') {
+    const rawContext = route.query.get('context') || '';
+    const contextPath = rawContext.startsWith('/') ? rawContext : undefined;
+    const contextTitle = route.query.get('title') || undefined;
+    page = <AssistantPage contextPath={contextPath} contextTitle={contextTitle} />;
   } else if (first === 'settings') {
     page = <SettingsPage />;
   } else {
@@ -254,6 +263,23 @@ function App() {
             {status.error && !statusData ? <WifiOff size={12} /> : <span className="dot" />}
             {pillText}
           </span>
+          {first !== 'assistant' && (
+            <button
+              type="button"
+              className="btn btn-sm titlebar-ai-btn"
+              title="把当前页面作为上下文，向 AI 助手提问"
+              onClick={() => {
+                const currentPath = first === '' ? '/' : route.path;
+                const title = PAGE_TITLES[first] ?? '';
+                navigate(
+                  `/assistant?context=${encodeURIComponent(currentPath)}&title=${encodeURIComponent(title)}`,
+                );
+              }}
+            >
+              <Bot size={13} />
+              问 AI
+            </button>
+          )}
           <span className="topbar-version num">v{statusData?.app.version ?? '0.1.0'} · 只读研究版</span>
         </div>
       </header>

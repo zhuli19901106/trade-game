@@ -36,7 +36,15 @@ datas = [
     (
         str(backend_root / "tradegame_backend" / "data"),
         "tradegame_backend/data",
-    )
+    ),
+    (
+        str(backend_root / "tradegame_backend" / "ai" / "builtin_skills"),
+        "tradegame_backend/ai/builtin_skills",
+    ),
+    (
+        str(backend_root / "tradegame_backend" / "ai" / "glossary_index.json"),
+        "tradegame_backend/ai",
+    ),
 ]
 binaries = []
 hiddenimports = []

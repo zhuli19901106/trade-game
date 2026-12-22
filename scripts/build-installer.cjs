@@ -188,6 +188,9 @@ function main() {
     }
   }
 
+  // Keep the backend AI glossary index in sync with src/lib/glossary.ts.
+  run(process.execPath, [path.join(root, 'scripts', 'build-ai-glossary.mjs')]);
+
   stageApplication(pkg);
   assertStagedAppClean();
 

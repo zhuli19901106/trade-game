@@ -7,6 +7,9 @@
 前置：Windows x64、Node.js 24+（`npm install` 已执行）、`uv` 可用、能访问 npm 与二进制镜像（脚本默认 `ELECTRON_BUILDER_BINARIES_MIRROR` / `ELECTRON_MIRROR` 指向 npmmirror，可用环境变量覆盖）。
 
 ```powershell
+# 0) 可选：修改 src/lib/glossary.ts 后同步 AI 词典索引（build:installer 也会自动执行）
+npm run build:ai-glossary
+
 # 1) 只构建冻结后端（PyInstaller onedir）
 npm run build:backend
 
@@ -26,7 +29,7 @@ npm run build:installer:stage
 | `release/win-unpacked/` | 免安装解包目录（约 536 MB，用于本地冒烟/排查） |
 | `build/pack/app/` | 暂存的应用（仅 `dist/`、`electron/main.cjs`、`electron/preload.cjs`、图标、最小 `package.json`） |
 | `build/pack/backend/` | PyInstaller 冻结后端（`.exe` + `_internal/`） |
-| `build/pack/extra/docs/tutorial/` | 教程 Markdown 内容资源 |
+| `build/pack/extra/docs/tutorial/` | 教程 Markdown 内容资源（另 PyInstaller datas 内含 `tradegame_backend/ai/builtin_skills` 与 `ai/glossary_index.json`） |
 | `release/builder-debug.yml` / `latest.yml` | electron-builder 中间元数据 |
 
 版本号只需修改根 `package.json` 的 `version`：暂存 `package.json` 会同步该版本；Electron 通过 `TRADEGAME_APP_VERSION` 环境变量传给后端，`/api/health`、`/api/system/status` 与设置页「应用版本」保持一致。
@@ -39,8 +42,8 @@ npm run build:installer:stage
    - `dist/index.html`、`dist/assets/index-*.js`、`dist/assets/index-*.css`、`dist/icon.png`（Vite 编译压缩，无 sourcemap）
    - `electron/main.cjs`、`electron/preload.cjs`（Electron 运行时入口）
    - `build/icon.ico`、`build/icon.png`、最小 `package.json`（无 `dependencies` / `scripts` / dev 文件）
-2. **`backend/`（PyInstaller onedir，约 175 MB / 900 文件）**
-   - `tradegame-backend.exe` + `_internal/`（Python 字节码 PYZ、`.pyd`、`.dll` 与 Akshare 运行所需数据文件）
+2. **`backend/`（PyInstaller onedir）**
+   - `tradegame-backend.exe` + `_internal/`（Python 字节码 PYZ、`.pyd`、`.dll`、Akshare 运行所需数据文件，以及 AI 助手的 9 个内置 SKILL.md 与 72 条词典索引 `ai/glossary_index.json`）
    - **无 `.py` / `.pyx` / `.pxd` / `.h` / `.cc` 等源码或 C/Cython 头文件**
 3. **`docs/tutorial/`**：22 章教程 Markdown（`/api/docs` 运行时内容，不是代码）
 4. Electron 运行时（`Trade Game.exe`、`locales/`、`*.pak`、`*.dll` 等）
@@ -70,13 +73,14 @@ npm run build:installer:stage
 
 ## 5. 验证记录（2026-12-22）
 
-1. `backend/packaging/tradegame_backend.spec` + `npm run build:backend`：冻结后端启动成功；`/api/health` 200（version 0.1.0）、`/api/system/status` 正常、`/api/funds/overview` 返回 10 只真实基金、`/api/docs` 返回 22 章；产物扫描无 `.py/.pyx/.h` 等源码文件（175.3 MB）。
-2. `npm run build:installer`：生成 `release/TradeGame-Setup-0.1.0.exe`（174.0 MB）；`app.asar` 仅 13 个条目（2.46 MB），无 `node_modules`、无 `.ts/.tsx/.map/.py`。
+1. `backend/packaging/tradegame_backend.spec` + `npm run build:backend`：冻结后端启动成功；`/api/health` 200（version 0.1.0）、`/api/system/status` 正常、`/api/funds/overview` 返回 10 只真实基金、`/api/docs` 返回 22 章；产物扫描无 `.py/.pyx/.h` 等源码文件（910 文件 / 175.8 MB，含 AI 助手 9 个内置 SKILL.md、49 工具与 72 条词典索引）。
+2. `npm run build:installer`：生成 `release/TradeGame-Setup-0.1.0.exe`（174.5 MB）；`app.asar` 仅 13 个条目（2.46 MB），无 `node_modules`、无 `.ts/.tsx/.map/.py`。
 3. 静默安装 `TradeGame-Setup-0.1.0.exe /S`：退出码 0，约 35 s；注册表 `DisplayName=Trade Game`、`DisplayVersion=0.1.0`，安装目录 `%LOCALAPPDATA%\Programs\Trade Game`（536.1 MB / 998 文件）；扫描安装目录源码类扩展名 **0 个**；`resources/backend/tradegame-backend.exe` 与 22 章教程存在。
 4. 启动已安装程序（CDP 9336）：窗口加载 `.../Programs/Trade%20Game/resources/app.asar/dist/index.html`；后端 `/api/system/status` 显示 `data_dir=%APPDATA%\TradeGame\data`、`docs_count=22`；设置页备份面板正常；`app_version.json` 写入 `0.1.0`。
 5. 更新模式验证：将 `app_version.json` 模拟为 `0.0.9`，再次运行安装包 `/S`（退出码 0，约 46 s）：用户数据文件与自选保持原样；启动更新后的程序后 `app_version.json` 回到 `0.1.0`，`%APPDATA%\TradeGame\backups\pre-upgrade-0.0.9-to-0.1.0-*.json` 生成（format `tradegame-backup` v2，含原自选列表）。
 6. 卸载验证：运行 `Uninstall Trade Game.exe /S /currentuser` 后安装目录与卸载注册表键移除，`%APPDATA%\TradeGame\data` 仍保留；测试数据随后已清理。
-7. 回归：`pytest` 114 passed、`npm run test:ui` 6/6、`npm run build:ui` 通过、开发模式 `smoke:electron` 20/20（打包改动未改变开发路由）。
+7. 回归：`pytest` 120 passed、`npm run test:ui` 7/7、`npm run build:ui` 通过、开发模式 `smoke:electron` 21/21（新增 `#/assistant`）。
+8. AI 打包验证（2026-12-22）：冻结后端单独启动 `/api/ai/config` 显示 49 tools/9 skills，`/api/ai/skills` 内置 9 个，`/api/mcp` `glossary_search` 返回 4 条；`win-unpacked` 启动 `#/assistant` 后经 Mock OpenAI 完成工具调用+流式回答+来源展示，`data/ai/config.json` 仅含 DPAPI 密文；`app.asar` 仍 13 条目 2.46 MB，安装目录后端 910 文件 175.8 MB、源码类 0 个、内置技能 9 个与词典索引存在。
 
 ## 6. 已知限制
 
@@ -84,4 +88,4 @@ npm run build:installer:stage
 - **无在线自动更新**：按约定不做服务器/在线更新检查；更新依赖用户运行新安装包（安装器内完成检测与覆盖升级）。
 - **数据仅向前迁移**：当前仅记录 `schema_version=1` 并在升级前导出备份；未来数据结构变化需在 `snapshotBeforeUpgrade`/启动流程中追加迁移；旧版程序直接读取新版数据不保证兼容（回滚需用升级前备份）。
 - **构建依赖网络**：首次构建需下载 Electron 与 NSIS/7zip 二进制；脚本默认镜像为 npmmirror，离线环境需预热缓存或设置 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR`。
-- **安装包体积**：约 174 MB（解包约 536 MB），主要来自 Electron 运行时与 Python 科学计算/Akshare 依赖；后续可在不破坏真实数据源的前提下评估精简可选依赖。
+- **安装包体积**：约 174.5 MB（解包约 536 MB），主要来自 Electron 运行时与 Python 科学计算/Akshare 依赖；后续可在不破坏真实数据源的前提下评估精简可选依赖。

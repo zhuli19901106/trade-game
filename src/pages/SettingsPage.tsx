@@ -208,7 +208,7 @@ export function SettingsPage() {
                 <li><strong>只读研究：</strong>当前版本不接入任何券商、银行或基金销售账户，不具备下单与资金划转能力。</li>
                 <li><strong>真实数据优先：</strong>历史行情按 BaoStock → AkShare 顺序尝试，均不可用时回退到内置演示数据。</li>
                 <li><strong>演示数据必标注：</strong>所有模拟数据都会在界面显示「演示数据」标记；基金模块已接入东方财富公开场外基金净值/累计净值/费率/规模/经理，真实源失败时逐只回退缓存（标「缓存」）或明确标注的演示数据（标「演示」）。</li>
-                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）、我的基金（`data/funds/my_funds.json`）、运行事件日志（`data/logs/events.jsonl`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。安装版固定使用 `%APPDATA%\TradeGame\data`，安装/升级/卸载不会删除该目录；升级后首次启动会把旧版本备份到 `%APPDATA%\TradeGame\backups\`。</li>
+                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）、我的基金（`data/funds/my_funds.json`）、运行事件日志（`data/logs/events.jsonl`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。安装版固定使用 `%APPDATA%\TradeGame\data`，安装/升级/卸载不会删除该目录；升级后首次启动会把旧版本备份到 `%APPDATA%\TradeGame\backups\`。AI 助手的模型配置（`data/ai/config.json`，API Key 仅本机 DPAPI 加密保存）、会话与自定义技能只保存在本机 `data/ai/`，不进入设置页备份或诊断包。</li>
                 <li><strong>非商业用途：</strong>免费数据源一般仅允许个人学习研究使用，请勿将数据用于商业产品或对外分发。</li>
                 <li><strong>风险提示：</strong>软件中的指标、回测与教程仅用于学习，不构成任何投资建议。</li>
               </ul>
@@ -272,8 +272,12 @@ export function SettingsPage() {
                   <span>NSIS 安装向导（当前用户安装，可选择目录）：安装产物仅包含编译后的前端 `dist`（app.asar）、Electron 运行时、PyInstaller 冻结后端与教程数据，不包含 `src/`、裸 `.py` 源码、测试或源码映射；检测到已安装时由安装器走更新模式并保留 `%APPDATA%\TradeGame\data`，升级前自动导出备份。</span>
                 </div>
                 <div className="roadmap-item">
+                  <span className="badge badge-live">已完成 · AI 助手与智能可达性</span>
+                  <span>侧栏「AI 助手」`#/assistant`：OpenAI 兼容模型配置（API Base/Key/model、多配置、探测 /models、Windows DPAPI 本机密钥仅显示掩码）；流式对话、工具调用轨迹、来源/演示/缓存标注、会话本地保存；9 个内置 SKILL.md + zip 自定义技能；49 个只读工具覆盖系统/词典/教程/行情/基金/实验室/日常；MCP 端点 `/api/mcp` 与 `/mcp`（tools + 教程/技能资源）；全站标题栏「问 AI」带入当前页面上下文；工具全部只读，AI 配置/会话/技能不进备份与诊断包。</span>
+                </div>
+                <div className="roadmap-item">
                   <span className="badge badge-warn">后续 · 待用户确认</span>
-                  <span>基金模块 2.0 计划内 S5-009 搜索/我的基金、S5-010 经理/规模历史、S5-011 基金对比均已完成（2026-12-22）；可选 S5-012 部分完成：黄金 ETF 518880 已接入黄金9999 现货日线（1y/3y 跟踪误差），债券（000140 无历史）与 QDII（基准/时区非同口径）保留未计算原因。其他增强（如东财限流下的资金流真实备用源、安装包签名等）需单独确认后再排期。</span>
+                  <span>基金模块 2.0 计划内 S5-009 搜索/我的基金、S5-010 经理/规模历史、S5-011 基金对比均已完成（2026-12-22）；可选 S5-012 部分完成：黄金 ETF 518880 已接入黄金9999 现货日线（1y/3y 跟踪误差），债券（000140 无历史）与 QDII（基准/时区非同口径）保留未计算原因。其他增强（如东财限流下的资金流真实备用源、代码签名/在线更新等）需单独确认后再排期。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-muted">后续 / 暂缓</span>
