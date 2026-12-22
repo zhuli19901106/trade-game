@@ -43,7 +43,7 @@
 |  | 5.2 | 可转债 / 期货基差 | M–L | 双低与条款、基差/展期/主力拼接（⏸ 衍生品暂缓） | ⏸ 暂缓 |
 |  | 5.3 | 期权 T 型报价/IV/Greeks | M–L | 期权链、BS 定价、波动率微笑（⏸ 衍生品暂缓） | ⏸ 暂缓 |
 |  | 5.4 | 多市场与宏观日历 | M–L | 港股/美股指数与行情、财经日历 | ⏳ |
-| **Phase 6** | 6.1 | 打包/更新/诊断 | M–L | Windows 安装包、数据迁移、诊断包 | ⏳ |
+| **Phase 6** | 6.1 | 打包/更新/诊断 | M–L | Windows 安装包、数据迁移、诊断包 | 🟡 打包/更新/数据升级备份已完成（D-071）；AI 助手待做 |
 |  | 6.2 | 可溯源 AI 助手 | L | 复盘草稿、自然语言选股→可复现条件、引用来源 | ⏳ |
 
 ---
@@ -154,6 +154,14 @@
 ---
 
 ## 5. 交付进展记录
+
+### 2026-12-22 · Windows NSIS 安装包与安装器更新模式（PLT-001 / PLT-002，D-071）
+
+- **构建链**：`npm run build:backend`（PyInstaller onedir，`backend/packaging/entrypoint.py` + spec，过滤 `.py/.pyx/.pxd/.h/...` 源码/头文件）；`npm run build:installer`（Vite 编译 → 暂存守卫 → 后端冻结 → electron-builder NSIS）；`electron-builder.config.cjs` 使用 `beforeBuild => false` 排除 node_modules，asar 13 条目 2.46 MB；`extraResources` 为冻结后端与教程；输出 `release/TradeGame-Setup-0.1.0.exe`（174 MB）。
+- **安装器/数据**：辅助式 NSIS（per-user、可选目录、快捷方式）；检测已有安装自动进入更新模式；打包版 `userData=%APPDATA%\TradeGame`、数据目录 `%APPDATA%\TradeGame\data`；`TRADEGAME_DOCS_DIR/TRADEGAME_APP_VERSION/TRADEGAME_BACKEND_PORT` 传入冻结后端；`snapshotBeforeUpgrade` 在版本变化时自动导出 v2 备份到 `backups/pre-upgrade-*.json` 并写 `app_version.json`；`deleteAppDataOnUninstall=false`。
+- **验证**：后端冻结 exe 独立健康/真实基金/22 教程正常；静默安装 35.2s/536.1 MB/源码类 0；已安装程序 CDP 实测；模拟 0.0.9→0.1.0 覆盖安装 46.3s 数据保留、生成升级前备份；卸载移除程序/注册表但保留用户数据（测试数据已清理）；全量 pytest **114 passed**、test:ui 6/6、build 通过、开发 smoke 20/20。
+- **文档**：`docs/product/packaging.md`、decisions D-071、technical-design 3.67、work-items PLT-001/002、README/AGENTS/教程 00/SettingsPage 同步。
+- **局限**：未代码签名（SmartScreen 提示）；无在线自动更新（无服务器，按约定）；`schema_version=1` 仅记录；首次构建依赖网络镜像；安装包约 174 MB。
 
 ### 2026-12-22 · 收尾：备份 v2 纳入「我的基金」与文档状态对齐（D-070）
 

@@ -93,6 +93,17 @@ npm run preview
 | `npm run verify` | `typecheck` + `test:ui` + `build:ui` 一键验证（后端请另跑 `npm run test:backend`） |
 | `npm run smoke:electron` | 连接已启动的 Electron（需 `--remote-debugging-port=9333`）做只读 20 路由/页签冒烟；输出 JSON，失败非零退出 |
 | `npm run perf:baseline` | 连接已启动的 Electron（需 `--remote-debugging-port=9333`）读取当前会话前端性能指标与后端 `/api/system/performance`，输出基线 JSON（只读） |
+| `npm run build:backend` | PyInstaller 冻结 Python 后端到 `build/pack/backend/`（无源码/头文件守卫） |
+| `npm run build:installer` | 完整打包 Windows NSIS 安装包 → `release/TradeGame-Setup-<version>.exe`（前端编译 + 后端冻结 + electron-builder） |
+| `npm run build:installer:stage` | 只编译前端并生成/校验暂存目录 `build/pack/app/` |
+
+### Windows 安装包（PLT-001 / PLT-002）
+
+- 构建：`npm run build:installer`（首次需下载 Electron/NSIS，脚本默认使用 npmmirror 镜像，可用 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR` 覆盖）。产物 `release/TradeGame-Setup-<version>.exe`（约 174 MB，x64，未签名）与 `release/win-unpacked/`。
+- 产物只含编译/冻结后的运行时：`app.asar`（Vite 编译的 `dist/` + Electron 入口 + 图标，13 条目 2.46 MB，无 `node_modules`/sourcemap）、`resources/backend`（PyInstaller 冻结 exe，无 `.py`/头文件源码）、`resources/docs/tutorial`（22 章教程数据）；构建脚本与后端 spec 含裸源码守卫，命中即失败。
+- 安装/升级：NSIS 辅助安装向导（默认当前用户、可选择目录、创建快捷方式）；**检测到已有安装时由安装器直接进入更新模式**（复用安装目录/跳过目录页，保留用户数据），无需服务器或在线更新器。
+- 用户数据：安装版固定 `%APPDATA%\TradeGame\data`（安装/升级/卸载不删除）；`data/app_version.json` 记录版本与 `schema_version`；升级后首次启动自动把旧版本导出为 v2 备份到 `%APPDATA%\TradeGame\backups\pre-upgrade-<旧>-to-<新>-<时间戳>.json`。详见 `docs/product/packaging.md`。
+- 局限：未代码签名（SmartScreen 可能提示未知发布者）；按约定不做服务器自动更新；`schema_version=1` 当前仅记录，未来结构变化需追加迁移；回滚需使用升级前备份。
 
 ### 环境变量（可选）
 
@@ -160,7 +171,7 @@ trade-game/
 - **对标研究**：`docs/research/eastmoney-benchmark.md`（东方财富终端全景解剖、产品矩阵、资金流口径、设计模式、竞品对照）
 - **数据源实测**：`docs/research/data-sources-phase1.md`（腾讯/东财/新浪接口实测、字段、限制）
 - **已确定边界**：只接真实、免费可批量拉取的公开数据；**社区/股吧情绪与 AI 模拟舆情不做**；市场温度只由真实行情统计得出并公开公式。
-- **当前阶段（2026-12-20）**：Phase 0–3 初版已交付（态势全景、标的详情 2.0、研究实验室 2.0）；用户决定衍生品（债券/互换/期权/期货）暂不作为方向，下一阶段聚焦 **Phase 4「日常闭环」**（选股 · 预警 · 复盘），设计基线见 `docs/product/daily-loop-plan.md`。**进展：M1 每日复盘草稿（D-046）、M2 观察池规则与预警中心（D-047）、M3 条件选股（候选池内 v1，D-048）、M4 决策/研究日志与规则型偏差提示（D-050）与 M5 学习任务/进度 + 数据导出备份（D-051）已上线**（侧边栏「日常」`#/daily`：复盘草稿、我的记录、本机保存/历史/复制/导出；`#/daily?tab=alerts`：规则、评估、冷却日志、应用内 toast/未读与可选桌面通知；`#/daily?tab=screener`：候选池内条件选股、命中原因、跳过明细、关注池与方案；`#/daily?tab=journal`：本机决策/研究日志、5 条规则型可复盘提示、导出 Markdown/JSON；学习中心：第一周 6 个任务清单、章节自测作答/自评、概念已读标记与后台进度保存；设置页：本机数据备份导出/导入 merge/replace、核对预览与跳过明细）。**Phase 4 非暂缓项 M1–M5 全部完成**；**2026-12-21 增补学习中心经典专著研读（S4-009，D-052）：Luenberger《投资科学》6 讲 + Hull《期权、期货及其他衍生品》6 讲，共 22 章，概念词典 72 条/8 大类**；**2026-12-21 用户确认继续基金方向 B（安装包不急）：S5-001 场外基金真实净值（D-063）、S5-002 ETF 折溢价/跟踪误差/费率/前十大持仓（D-064，行情页「ETF 资料」`?tab=etf`）与 S5-003 基金深度研究（D-065，风险调整收益/教学星级解释/简化风格箱/同类组经理·规模·费率对比）已完成，方向 B 阶段完成；**2026-12-22 起推进基金模块 2.0：S5-009 任意基金搜索与「我的基金」（D-066）与 S5-010 基金经理任职/规模历史（D-067）与 S5-011 基金对比/同类分位扩展（D-068）已完成（设计基线 `docs/product/fund-module-2-plan.md`），基金模块 2.0 计划内 S5-009~011 完成；**S5-012 ETF 跟踪误差覆盖部分完成（2026-12-22，D-069）：黄金 ETF 518880 已接入黄金 9999 现货日线，债券/QDII 保留未计算原因并记录探针报告；**2026-12-22 收尾：设置页备份升级为 v2 并纳入「我的基金」（兼容导入 v1，D-070）**；S4-004 本地模拟组合与衍生品（S5-004~S5-006 等）暂缓。2026-12-20 全系统巡检见 `docs/product/system-audit-2026-12-20.md`。
+- **当前阶段（2026-12-20）**：Phase 0–3 初版已交付（态势全景、标的详情 2.0、研究实验室 2.0）；用户决定衍生品（债券/互换/期权/期货）暂不作为方向，下一阶段聚焦 **Phase 4「日常闭环」**（选股 · 预警 · 复盘），设计基线见 `docs/product/daily-loop-plan.md`。**进展：M1 每日复盘草稿（D-046）、M2 观察池规则与预警中心（D-047）、M3 条件选股（候选池内 v1，D-048）、M4 决策/研究日志与规则型偏差提示（D-050）与 M5 学习任务/进度 + 数据导出备份（D-051）已上线**（侧边栏「日常」`#/daily`：复盘草稿、我的记录、本机保存/历史/复制/导出；`#/daily?tab=alerts`：规则、评估、冷却日志、应用内 toast/未读与可选桌面通知；`#/daily?tab=screener`：候选池内条件选股、命中原因、跳过明细、关注池与方案；`#/daily?tab=journal`：本机决策/研究日志、5 条规则型可复盘提示、导出 Markdown/JSON；学习中心：第一周 6 个任务清单、章节自测作答/自评、概念已读标记与后台进度保存；设置页：本机数据备份导出/导入 merge/replace、核对预览与跳过明细）。**Phase 4 非暂缓项 M1–M5 全部完成**；**2026-12-21 增补学习中心经典专著研读（S4-009，D-052）：Luenberger《投资科学》6 讲 + Hull《期权、期货及其他衍生品》6 讲，共 22 章，概念词典 72 条/8 大类**；**2026-12-21 用户确认继续基金方向 B（安装包不急）：S5-001 场外基金真实净值（D-063）、S5-002 ETF 折溢价/跟踪误差/费率/前十大持仓（D-064，行情页「ETF 资料」`?tab=etf`）与 S5-003 基金深度研究（D-065，风险调整收益/教学星级解释/简化风格箱/同类组经理·规模·费率对比）已完成，方向 B 阶段完成；**2026-12-22 起推进基金模块 2.0：S5-009 任意基金搜索与「我的基金」（D-066）与 S5-010 基金经理任职/规模历史（D-067）与 S5-011 基金对比/同类分位扩展（D-068）已完成（设计基线 `docs/product/fund-module-2-plan.md`），基金模块 2.0 计划内 S5-009~011 完成；**S5-012 ETF 跟踪误差覆盖部分完成（2026-12-22，D-069）：黄金 ETF 518880 已接入黄金 9999 现货日线，债券/QDII 保留未计算原因并记录探针报告；**2026-12-22 收尾：设置页备份升级为 v2 并纳入「我的基金」（兼容导入 v1，D-070）**；**2026-12-22 平台化交付：Windows NSIS 安装包与安装器内更新模式、升级前自动备份上线（PLT-001/PLT-002，D-071）**；S4-004 本地模拟组合与衍生品（S5-004~S5-006 等）暂缓。2026-12-20 全系统巡检见 `docs/product/system-audit-2026-12-20.md`。
 
 ## 学习路径
 
@@ -202,6 +213,7 @@ trade-game/
 - [x] S5-011 基金对比与同类分位扩展（D-068，2026-12-22）：`FundResearchService.compare` + `POST /api/funds/compare`（2–4 只/保序/并行/精简项/caveats/演示不触网）、`FundComparePanel` 20 行并排对比、FundsPage 对比复选框/已选 chips/开始对比/上限 4/移除联动；测试 pytest 114 passed、test:ui 6/6、build、smoke 20/20；Electron 实测 110022 vs 519736 对比表
 - [x] S5-012 ETF 跟踪误差扩展（部分完成，D-069，2026-12-22）：`etf_data.py` 新增 518880→118.AU9999 黄金现货日线映射与商品 caveats、`fetch_index_kline` 支持 push2his secid；`etf_service.py` 标注黄金现货来源与口径；探针报告；测试 5 项与全量 pytest 114 passed、smoke 20/20；Electron/真实模式 518880 跟踪误差 1y 0.06%/3y 0.14%
 - [x] 收尾：备份 v2 纳入我的基金与文档对齐（D-070，2026-12-22）：`BACKUP_VERSION=2` 兼容 v1，`funds` 分区导出/导入/merge/replace 校验，`BackupPanel` 我的基金分区与 v1/v2 支持，`glossary` data-backup 更新；测试 114 passed、smoke 20/20；Electron 设置页核对预览实测
+- [x] Windows 安装包与安装器更新模式（PLT-001/PLT-002，D-071，2026-12-22）：PyInstaller 冻结后端 + electron-builder NSIS；产物只含编译/冻结运行时（asar 13 条目 2.46 MB、后端 175 MB、无源码/头文件/node_modules/maps）；安装器检测已安装走更新模式、保留 `%APPDATA%\TradeGame\data`、升级前自动 v2 备份；静默安装/更新/卸载实测；pytest 114 passed、test:ui 6/6、build、smoke 20/20
 - [x] S5-011 基金对比（2–4 只）与同类分位扩展（D-068，2026-12-22）：`POST /api/funds/compare`（2–4 只校验/去重保序/并行研究/精简项/4 条 caveats）；`FundComparePanel`（20 行并排指标表+演示/缓存徽标+词典链接）+ FundsPage 对比复选框/已选 chips/开始对比/清空/上限 4/移除联动；smoke 断言对比栏；`test_fund_research_compare_validation_and_payload` + `test_fund_compare_endpoint`；pytest 114 passed、test:ui 6/6、build、smoke 20/20；Electron 实测 110022 vs 519736
 - [x] S5-012 ETF 跟踪误差覆盖扩展（部分完成，D-069，2026-12-22）：探测东财/新浪债券指数（000140）、黄金现货（118.AU9999）与 NDX/USDCNH；仅黄金 9999 同币种同标的口径可靠，接入 518880（1y 跟踪误差 0.06%、3y 0.14%，来源标注“东方财富（黄金现货 Au9999 日线）”）；债券指数无可用历史、QDII 基准为汇率调整总收益且时区/披露错位，保留未计算原因；探针报告 `docs/research/etf-tracking-source-probe-2026-12-22.md`；`test_etf_real.py` 更新 5 项通过、全量 pytest 114 passed、test:ui 6/6、build、smoke 20/20
 - [x] 收尾：备份 v2 纳入「我的基金」（D-070，2026-12-22）：备份升级 `tradegame-backup` v2（兼容导入 v1），新增 `funds` 分区（`items` 我的基金代码/名称/分类/费率/经理等）与 `counts.my_funds`；`FundService.export_my_funds_data/import_my_funds_data` 本地校验（6 位码/拒绝场内 ETF/样本不重复/≤30、merge 冲突跳过、replace 全无效保留、原子写）；设置页核对预览与 v1/v2 校验同步；文档状态对齐；pytest 114 passed、test:ui 6/6、build、smoke 20/20
@@ -247,7 +259,8 @@ trade-game/
 - [x] S5-009 任意基金搜索与「我的基金」（D-066，2026-12-22）：`fund_data.py` FundSearchAPI 解析/过滤（ETF 保留标 `is_etf`）/jbgk 元数据；`FundService` 本机 `data/funds/my_funds.json`（≤30 原子写/容错/去重）、搜索（本地+远程合并/缓存/失败仅本地/force_demo 不触网）、增删（6 位校验/幂等/ETF 拒绝）、overview 合并与 `my_fund_codes`/`is_custom`/动态样本 N；API `/api/funds/search`、`/api/funds/my`；`FundSearchBox` + FundsPage 搜索/徽标/二次确认移除/自动选中；`test_fund_search_my.py` 4 项 + 端点测试；真实 009265/023456/510300 实测；pytest 111 passed、test:ui 6/6、build、Electron 实测
 - [x] S5-003 基金深度研究（D-065，2026-12-21）：`fund_research.py`（`FundResearchService`：近 3 年风险调整收益含 Sortino/正收益日占比；同类 5 类粗分类排名并支持并列同值同名次；教学星级解释含全样本排名/分位、同类排名、非晨星官方与缺失官方要素；简化风格箱基于季报前十大持仓与腾讯行情加权中位总市值/PE/PB；债券/商品/QDII/ETF 联接/低权重给不适用原因）+ `FundService.research_series` + `GET /api/funds/{code}/research`；`FundsPage` 下方 `FundResearchPanel`（8 风险卡、星级解释、3×3 风格箱、前十持仓折叠、同类经理/规模/费率表）；词典 `fund-style-box`（72 条/8 类）；`test_fund_research.py` 3 项 + `test_fund_research_endpoint`；真实 110022 3 年年化 -2.77%/夏普 -0.27/最大回撤 -34.04%/索提诺 -0.40/星级 2 星(8/10)/风格 大盘·平衡、同类 4 只管理费均 1.20% 并列 1/4；pytest 106 passed、test:ui 6/6、build、smoke 20/20
 - [ ] （暂缓）S4-004 本地模拟组合 / 纸面交易（如后续确认，仅本地只读记账、不接券商）
-- [ ] Electron 打包（安装包）与自动更新（可选）
+- [x] PLT-001 / PLT-002 Windows 安装包与安装器内更新模式（D-071，2026-12-22）：`scripts/build-backend.cjs` + `backend/packaging/tradegame_backend.spec` PyInstaller 冻结后端（无 .py/头文件源码，`--collect-all` 过滤源码）；`scripts/build-installer.cjs` 暂存守卫（仅 `dist/`、Electron 入口、图标、最小 package.json）+ electron-builder NSIS 辅助安装；`app.asar` 13 条目 2.46 MB（无 node_modules/sourcemap）；`resources/backend` 175.3 MB + 22 章教程 extraResources；`release/TradeGame-Setup-0.1.0.exe` 174.0 MB；安装器检测已有安装走更新模式，用户数据固定 `%APPDATA%\TradeGame\data`，升级前自动备份 v2 到 `backups/pre-upgrade-*.json`；静默安装/更新/卸载保留数据实测；`docs/product/packaging.md`、技术设计 3.67、决策 D-071、README/AGENTS/教程同步
+- [ ] PLT-006 AI 研究助手（可溯源）
 
 ## 免责声明
 

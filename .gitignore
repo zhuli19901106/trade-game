@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .vite/
+release/
+build/pack/
 
 # Python
 backend/.venv/

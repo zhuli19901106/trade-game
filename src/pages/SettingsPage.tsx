@@ -208,7 +208,7 @@ export function SettingsPage() {
                 <li><strong>只读研究：</strong>当前版本不接入任何券商、银行或基金销售账户，不具备下单与资金划转能力。</li>
                 <li><strong>真实数据优先：</strong>历史行情按 BaoStock → AkShare 顺序尝试，均不可用时回退到内置演示数据。</li>
                 <li><strong>演示数据必标注：</strong>所有模拟数据都会在界面显示「演示数据」标记；基金模块已接入东方财富公开场外基金净值/累计净值/费率/规模/经理，真实源失败时逐只回退缓存（标「缓存」）或明确标注的演示数据（标「演示」）。</li>
-                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）、运行事件日志（`data/logs/events.jsonl`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。</li>
+                <li><strong>本地存储：</strong>行情缓存、自选列表、每日复盘（`data/daily/reviews/`）、预警规则与日志（`data/daily/alerts.json`、`alert_log.json`）、关注池/选股方案、决策日志（`journal.jsonl`）、学习进度（`learning_progress.json`）、我的基金（`data/funds/my_funds.json`）、运行事件日志（`data/logs/events.jsonl`）及实验档案（`data/experiments/`）只写入本机数据目录，不上传任何服务器。安装版固定使用 `%APPDATA%\TradeGame\data`，安装/升级/卸载不会删除该目录；升级后首次启动会把旧版本备份到 `%APPDATA%\TradeGame\backups\`。</li>
                 <li><strong>非商业用途：</strong>免费数据源一般仅允许个人学习研究使用，请勿将数据用于商业产品或对外分发。</li>
                 <li><strong>风险提示：</strong>软件中的指标、回测与教程仅用于学习，不构成任何投资建议。</li>
               </ul>
@@ -249,7 +249,7 @@ export function SettingsPage() {
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-live">已完成 · ETF 资料</span>
-                  <span>沪深 ETF 折溢价/IOPV（腾讯行情，注明盘中估算/收盘快照）、基金档案与费率、季报前十大股票/债券持仓；6 只权益指数 ETF 提供近 1 年/近 3 年简化跟踪误差与跟踪偏离，债券/黄金/QDII 明确显示未计算原因（行情页「ETF 资料」`?tab=etf`）。</span>
+                  <span>沪深 ETF 折溢价/IOPV（腾讯行情，注明盘中估算/收盘快照）、基金档案与费率、季报前十大股票/债券持仓；6 只权益指数 ETF 与黄金 ETF 518880（黄金9999 现货）提供近 1 年/近 3 年简化跟踪误差与跟踪偏离，债券/QDII 明确显示未计算原因（行情页「ETF 资料」`?tab=etf`）。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-live">已完成 · 基金深度研究</span>
@@ -268,8 +268,12 @@ export function SettingsPage() {
                   <span>基金对比表可勾选 2–4 只基金并排比较：风险调整收益（近3年年化/波动/夏普/索提诺/最大回撤/卡玛/正收益日占比）、阶段收益、管理费率、规模、现任经理、教学星级（非晨星官方）、全样本/同类夏普排名、简化风格箱或原因；对比栏管理与移除联动，演示/缓存逐项标注。</span>
                 </div>
                 <div className="roadmap-item">
+                  <span className="badge badge-live">已完成 · Windows 安装包与升级</span>
+                  <span>NSIS 安装向导（当前用户安装，可选择目录）：安装产物仅包含编译后的前端 `dist`（app.asar）、Electron 运行时、PyInstaller 冻结后端与教程数据，不包含 `src/`、裸 `.py` 源码、测试或源码映射；检测到已安装时由安装器走更新模式并保留 `%APPDATA%\TradeGame\data`，升级前自动导出备份。</span>
+                </div>
+                <div className="roadmap-item">
                   <span className="badge badge-warn">后续 · 待用户确认</span>
-                  <span>基金模块 2.0 计划内 S5-009 搜索/我的基金、S5-010 经理/规模历史、S5-011 基金对比均已完成（2026-12-22）；可选 S5-012 部分完成：黄金 ETF 518880 已接入黄金9999 现货日线（1y/3y 跟踪误差），债券（000140 无历史）与 QDII（基准/时区非同口径）保留未计算原因。其他增强（如东财限流下的资金流真实备用源、安装包/自动更新等）需单独确认后再排期。</span>
+                  <span>基金模块 2.0 计划内 S5-009 搜索/我的基金、S5-010 经理/规模历史、S5-011 基金对比均已完成（2026-12-22）；可选 S5-012 部分完成：黄金 ETF 518880 已接入黄金9999 现货日线（1y/3y 跟踪误差），债券（000140 无历史）与 QDII（基准/时区非同口径）保留未计算原因。其他增强（如东财限流下的资金流真实备用源、安装包签名等）需单独确认后再排期。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-muted">后续 / 暂缓</span>
