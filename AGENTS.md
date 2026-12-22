@@ -6,6 +6,7 @@
 
 - 产品路线与设计原则：`docs/product/route-design.md`
 - 工作项 / Backlog：`docs/product/work-items.md`（新功能先登记，做完更新状态）
+- **基金模块 2.0 设计基线（2026-12-22 用户确认）**：`docs/product/fund-module-2-plan.md`（任意基金搜索与我的基金 S5-009、经理任职/规模历史 S5-010、基金对比 2–4 只与同类分位扩展 S5-011、可选 ETF 跟踪误差覆盖 S5-012；存储 `data/funds/my_funds.json`、API `/api/funds/search|my|compare`、limits 与 caveats）
 - **Phase 4 日常闭环唯一主设计依据**：`docs/product/daily-loop-plan.md`（2026-12-20，D-044；范围边界、存储/API 契约、M1–M5 里程碑与验收）
 - 对标研究：`docs/research/eastmoney-benchmark.md`（东方财富终端全景页解剖与取舍）
 - 关键决策：`docs/decisions.md`
