@@ -891,3 +891,14 @@
 - **主要改动**：AI 助手页与设置（欢迎区移除三张说明卡、副标题/空态/上下文/提示词/技能与 MCP 面板精简，去掉开发路径与实现术语）；设置页（运行环境精简为数据目录/日历/缓存等必要项、只读原则与本地存储改写、路线图去除编号/日期/内部决策改为产品能力清单）；基金页与实验室路线图（去除 S5/D 编号与“暂缓/按用户意见”，改为数据说明与研究工具入口）；日常闭环/自选/详情/实验室/学习中心各面板提示与 save/delete 文案去除文件路径与口语化措辞；`CommandPalette` 页面副标题、`App`/`api client` 连接状态、`useAlertMonitor` 标题、`perf` 说明同步；后端 `daily/alerts|review|journal|backup|screener`、`research/*`、`fund_research`、`trading_calendar`、`ai/service|config` 的界面说明文本同步，`glossary.ts` 清理“悄悄/不补 0/快速体验/一键/旧闻轰炸”等措辞并重生成 `ai/glossary_index.json`（AI 词典同步测试通过）。
 - **验证**：`npm run build:ui` 通过；全量 pytest **120 passed**；`npm run test:ui` **7/7**；Electron 开发模式 `#/assistant` 文案检查与 smoke **21/21**（0 console/exception/HTTP≥400）。未改动任何功能逻辑与数据结构。
 - **约束**：后续新增 UI 文案沿用本约定：仅面向用户描述功能与状态，不写开发路径、字段名、内部编号、过程决定或个人讨论；数据口径、演示/缓存标注与“不构成投资建议”保留但力求短句化。
+
+## 2026-12-22 · D-074 2027 年 A 股交易日历暂定扩展（S1-024 / D-055 / D-061 后续）
+
+- **背景**：内置日历覆盖至 2026-12-31，设置页已进入“剩余 10 天”提醒；2026-12-22 再次探测 AkShare `calendar_trade_date_hist_sina` 仍返回 8797 行、最后日期 2026-12-31，无 2027 数据；但国务院办公厅已发布《关于 2027 年部分节假日安排的通知》（国办发明电〔2026〕10号），可据此推导暂定交易日，避免跨年后立即退回工作日估算导致元旦等节假日误判。
+- **处理**：
+  1. `scripts/build_cn_trade_calendar.py` 默认 `--end 2027-12-31`；当 AkShare 源日历缺少某一年但存在 `PROVISIONAL_SCHEDULES`（目前为 2027）时，按“周一至周五且不在法定放假区间内”推导暂定交易日（周末调休上班日交易所不开市），JSON 增加 `provisional_years`/`provisional_source`/`source_available_last_date`；源日历一旦包含该年则不再使用暂定数据（自动替换为官方日期）。
+  2. 重新生成 `backend/tradegame_backend/data/cn_trade_dates.json`：2018-01-02 ~ 2027-12-31 共 **2427** 个交易日，其中 2027 年 **243** 天、`provisional_years=[2027]`、`provisional_source` 记录国务院通知文号与“暂定，待交易所公告”。
+  3. `trading_calendar.py` 暴露 `CALENDAR_PROVISIONAL_YEARS`/`CALENDAR_PROVISIONAL_SOURCE`，`calendar_meta` 增 `provisional_years`/`provisional_source`，`describe_calendar.note` 追加“2027 年为暂定，待交易所公告”；`calendar_freshness` 的用户可见 warning 去除脚本/命令路径（符合 D-073 文案约定），`refresh_command` 仍保留并按结束年计算；`SettingsPage` 交易日历行显示“2027 年为暂定，待交易所公告”；`types.ts` 同步字段。
+  4. 词典 `market-status`、教程 01、README、AGENTS、technical-design 3.51/3.57、work-items、implementation-plan 同步；重生成 AI 词典索引（72 条）。
+- **验证**：`test_trading_calendar.py` 更新并新增 2027 元旦休市映射、2027 暂定节假日/调休上班日、2027 到期提醒与 2028 过期命令；全量 pytest **120 passed**；`npm run build:ui` 通过、`npm run test:ui` **7/7**；重新执行 `npm run build:installer`（`release/TradeGame-Setup-0.1.0.exe` 174.5 MB），静默安装 `/S` 退出码 0，安装版设置页显示「2018-01-01 ~ 2027-12-31（2027 年为暂定，待交易所公告）」，`/api/system/status.trading_calendar` 返回 `provisional_years=[2027]`、`status=ok`、`warning=null`；安装版 CDP smoke **21/21**（0 console/exception/HTTP≥400）。
+- **局限/后续**：2027 暂定为按国务院放假通知推导，交易所年度休市安排公告发布后仍需运行 `build_cn_trade_calendar.py --end 2027-12-31` 复核并替换为官方数据（源日历含 2027 时脚本自动替换）；港股/海外节假日仍按工作日近似。

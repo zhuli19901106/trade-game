@@ -167,7 +167,11 @@ export function SettingsPage() {
                 <dt>交易日历</dt>
                 <dd>
                   {data.trading_calendar?.available
-                    ? `${data.trading_calendar.start_date} ~ ${data.trading_calendar.end_date}（含法定节假日休市；超出范围按工作日估算）`
+                    ? `${data.trading_calendar.start_date} ~ ${data.trading_calendar.end_date}（含法定节假日休市；${
+                        data.trading_calendar.provisional_years?.length
+                          ? `${data.trading_calendar.provisional_years.join('、')} 年为暂定，待交易所公告；`
+                          : ''
+                      }超出范围按工作日估算）`
                     : '未加载，按工作日估算（法定节假日可能不准确）'}
                 </dd>
                 <dt>默认历史起点</dt>

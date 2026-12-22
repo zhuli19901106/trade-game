@@ -287,7 +287,7 @@
 
 ### 2026-12-21 · A 股法定节假日交易日历上线（S1-024，D-055）
 
-- **数据/脚本**：新增 `scripts/build_cn_trade_calendar.py`（AkShare/Sina 交易日历）→ `backend/tradegame_backend/data/cn_trade_dates.json`（2018-01-01~2026-12-31，2184 个交易日，含 2026 春节/国庆等休市，随包打包、运行时零网络）。
+- **数据/脚本**：新增 `scripts/build_cn_trade_calendar.py`（AkShare/Sina 交易日历）→ `backend/tradegame_backend/data/cn_trade_dates.json`（2018-01-01~2027-12-31，2427 个交易日，含 2026/2027 春节、国庆等休市；2027 为按国务院放假通知推导的暂定安排，D-074；随包打包、运行时零网络）。
 - **后端**：新增 `trading_calendar.py`（`is_trade_day`/`previous_trade_day`/`describe_calendar`/`calendar_meta`，超范围工作日近似并标 `covered=false/note`）；`realtime.latest_trade_date/get_market_status` 改用日历（节假日 `closed/休市/is_trading=false`、`trade_date` 落上一交易日；09:15 前后逻辑保持）；`/api/market/status` 增 `is_trade_day`/`calendar`，`/api/system/status` 增 `trading_calendar`；预警轮询、复盘草稿、缓存 TTL 自动使用新状态。
 - **前端/词典**：`types.ts` 扩展 `MarketStatus/SystemStatus`；`SettingsPage` 运行环境显示内置日历范围并更新路线图；`glossary.ts` `market-status` 更新（日期范围/来源/港股说明/超范围）；教程 `01-market-and-rules` 更新；巡检报告遗留项注明已修复。
 - **测试与验证**：新增 `backend/tests/test_trading_calendar.py` 3 项（节假日/节后/周末/超范围回退/API 与 system 状态）；全量 `pytest` **79 passed**；`npm run verify` 通过；Electron 实测 `/api/market/status` 返回 `is_trade_day:true` + `calendar.covered:true`，设置页显示日历范围，`smoke:electron` 19/19 通过（0 错误）。

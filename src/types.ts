@@ -2305,6 +2305,8 @@ export interface SystemStatus {
     refresh_needed?: boolean;
     warning?: string | null;
     refresh_command?: string;
+    provisional_years?: number[];
+    provisional_source?: string;
   };
   source_policy: string;
   read_only: boolean;

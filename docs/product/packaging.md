@@ -82,6 +82,8 @@ npm run build:installer:stage
 7. 回归：`pytest` 120 passed、`npm run test:ui` 7/7、`npm run build:ui` 通过、开发模式 `smoke:electron` 21/21（新增 `#/assistant`）。
 8. AI 打包验证（2026-12-22）：冻结后端单独启动 `/api/ai/config` 显示 49 tools/9 skills，`/api/ai/skills` 内置 9 个，`/api/mcp` `glossary_search` 返回 4 条；`win-unpacked` 启动 `#/assistant` 后经 Mock OpenAI 完成工具调用+流式回答+来源展示，`data/ai/config.json` 仅含 DPAPI 密文；`app.asar` 仍 13 条目 2.46 MB，安装目录后端 910 文件 175.8 MB、源码类 0 个、内置技能 9 个与词典索引存在。
 
+9. 文案清理与 2027 暂定日历重建（2026-12-22，D-073/D-074）：`npm run build:installer` 重新生成 `release/TradeGame-Setup-0.1.0.exe`（174.5 MB）；静默安装 `/S` 退出码 0；安装版设置页交易日历显示 2018-01-01 ~ 2027-12-31（2027 年为暂定，待交易所公告）；安装版 CDP smoke 21/21；`%APPDATA%\TradeGame\data\app_version.json` 写入 0.1.0。
+
 ## 6. 已知限制
 
 - **未做代码签名**：安装包与可执行文件未签名，Windows SmartScreen 可能提示“未知发布者”；如需对外分发需配置代码签名证书（electron-builder `win.certificateFile`/`CSC_*`），当前不包含。

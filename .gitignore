@@ -18,3 +18,15 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+
+# Tooling / build caches (tracked icons in build/ are kept)
+*.tsbuildinfo
+coverage/
+*.egg-info/
+.uv/
+
