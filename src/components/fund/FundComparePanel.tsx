@@ -41,7 +41,7 @@ const ROWS: CompareRow[] = [
         <>
           <div>{names}</div>
           {profile?.work_time && (
-            <div className="cell-sub">从业年限（源站）：{profile.work_time}</div>
+            <div className="cell-sub">从业年限：{profile.work_time}</div>
           )}
         </>
       );

@@ -31,13 +31,13 @@ interface PaletteItem {
 const PAGE_ITEMS: { title: string; subtitle: string; path: string; keywords: string; icon: typeof LayoutDashboard }[] = [
   { title: '态势全景', subtitle: '一屏看懂今天：分时 / 广度 / 板块 / 异动 / 自选 / 快讯', path: '/', keywords: '全景 首页 总览 态势 dashboard situation', icon: LayoutDashboard },
   { title: '行情详情 · 沪深300', subtitle: 'K 线、复权、区间统计', path: '/market/sh.000300', keywords: '行情 k线 沪深300 market', icon: CandlestickChart },
-  { title: '基金与 ETF 观察', subtitle: '基金对比与净值（当前为演示数据）', path: '/funds', keywords: '基金 etf funds', icon: Landmark },
-  { title: '研究实验室', subtitle: '风险收益对比、相关性矩阵', path: '/lab', keywords: '实验室 对比 相关性 风险 lab', icon: FlaskConical },
-  { title: '策略回测', subtitle: '双均线回测与错误示范对照', path: '/backtest', keywords: '回测 双均线 策略 backtest', icon: TrendingUp },
+  { title: '基金与 ETF', subtitle: '净值、对比与深度研究', path: '/funds', keywords: '基金 etf funds', icon: Landmark },
+  { title: '研究实验室', subtitle: '归因、因子、策略回测、事件研究与实验档案', path: '/lab', keywords: '实验室 对比 相关性 风险 lab', icon: FlaskConical },
+  { title: '策略回测', subtitle: '双均线回测与交易规则对照', path: '/backtest', keywords: '回测 双均线 策略 backtest', icon: TrendingUp },
   { title: '日常 · 每日复盘', subtitle: '每日复盘 / 预警中心 / 条件选股 / 决策日志（本机）', path: '/daily', keywords: '日常 每日复盘 复盘 草稿 预警 条件选股 筛选 选股 决策日志 研究日志 偏差 journal', icon: ListChecks },
-  { title: '学习中心', subtitle: '系统课程、经典专著研读（投资科学 / Hull 衍生品）、学习路径与概念词典', path: '/learn', keywords: '学习 教程 文档 learn docs 词典 口径 glossary 概念 指标 公式 名词 词条 说明 投资科学 期权 期货 衍生品 Hull 随机过程 BSM 希腊字母 VaR', icon: BookOpen },
-  { title: 'AI 助手', subtitle: '用自然语言读取本机数据、技能、MCP 工具与模型配置', path: '/assistant', keywords: 'ai 助手 智能体 agent 大模型 llm mcp 技能 skill 提问 问答 assistant', icon: Bot },
-  { title: '设置与数据源', subtitle: '数据源状态、缓存、口径与合规', path: '/settings', keywords: '设置 数据源 缓存 settings', icon: Settings },
+  { title: '学习中心', subtitle: '系统课程、经典专著研读、学习路径与概念词典', path: '/learn', keywords: '学习 教程 文档 learn docs 词典 口径 glossary 概念 指标 公式 名词 词条 说明 投资科学 期权 期货 衍生品 Hull 随机过程 BSM 希腊字母 VaR', icon: BookOpen },
+  { title: 'AI 助手', subtitle: '查询本机数据、教程与概念词典', path: '/assistant', keywords: 'ai 助手 智能体 agent 大模型 llm mcp 技能 skill 提问 问答 assistant', icon: Bot },
+  { title: '设置与数据源', subtitle: '数据源、存储与系统设置', path: '/settings', keywords: '设置 数据源 缓存 settings', icon: Settings },
 ];
 
 interface CommandPaletteProps {
@@ -201,7 +201,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           <input
             ref={inputRef}
             className="command-input"
-            placeholder="搜索代码 / 名称 / 拼音首字母（A 股 · 港股 · 指数 · ETF），或输入“回测”“最大回撤”查课程与概念"
+            placeholder="搜索代码、名称或拼音（A 股 · 港股 · 指数 · ETF），也可查找课程与概念"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -229,7 +229,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         </div>
         <div className="command-results">
           {items.length === 0 && (
-            <div className="command-empty">{loading ? '搜索中…' : '没有匹配结果，试试输入代码、名称或“回测 / 教程”。'}</div>
+            <div className="command-empty">{loading ? '搜索中…' : '没有匹配结果'}</div>
           )}
           {items.map((item, index) => (
             <Fragment key={item.id}>

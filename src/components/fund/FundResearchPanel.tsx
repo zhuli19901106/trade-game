@@ -374,7 +374,7 @@ export function FundResearchPanel({ code }: { code: string }) {
             </div>
             <div className="fund-research-two-col">
               <div>
-                <div className="research-subhead">现任基金经理（源站展示口径）</div>
+                <div className="research-subhead">现任基金经理</div>
                 {data.manager_profiles.available && data.manager_profiles.items.length > 0 ? (
                   <div className="manager-card-grid">
                     {data.manager_profiles.items.map((manager) => (
@@ -382,11 +382,11 @@ export function FundResearchPanel({ code }: { code: string }) {
                         <div className="manager-card-head">
                           <strong>{manager.name}</strong>
                           <span className="muted small-text">
-                            从业年限（源站文本）：{manager.work_time ?? '—'}
+                            从业年限：{manager.work_time ?? '—'}
                           </span>
                         </div>
                         <div className="muted small-text">
-                          在管规模（源站，可能含共管基金）：{manager.fund_size ?? '—'}
+                          在管规模（可能含共管基金）：{manager.fund_size ?? '—'}
                         </div>
                         {manager.profit_categories.length > 0 && (
                           <div className="manager-profit-row">
@@ -408,7 +408,7 @@ export function FundResearchPanel({ code }: { code: string }) {
                           </div>
                         )}
                         {manager.profit_date && (
-                          <div className="muted small-text">源站数据日期 {manager.profit_date}</div>
+                          <div className="muted small-text">数据日期 {manager.profit_date}</div>
                         )}
                       </div>
                     ))}

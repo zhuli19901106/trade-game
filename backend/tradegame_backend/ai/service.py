@@ -166,7 +166,7 @@ class AiService:
             "count": len(items),
             "domains": domains,
             "read_only": True,
-            "note": "所有工具均为只读封装：读取本机/公开数据与只读计算，不修改自选、预警、复盘、日志、我的基金等任何数据。",
+            "note": "全部工具均为只读，不修改任何本机数据。",
         }
 
     def mcp_info(self, base_url: str = "") -> dict[str, Any]:
@@ -194,8 +194,7 @@ class AiService:
                 }
             },
             "note": (
-                "MCP 服务只监听 127.0.0.1（随 Trade Game 本地后端启动与退出），无鉴权、无写操作；"
-                "本地端口每次启动可能变化，此地址仅在当前运行会话有效，可在设置/助手页复制。"
+                "仅本机可访问，只读、无写操作；应用重启后地址可能变化，可在此复制当前地址。"
             ),
         }
 

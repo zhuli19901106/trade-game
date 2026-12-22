@@ -175,7 +175,7 @@ export function GlossaryView({
         <div className="glossary-list">
           {visible.length === 0 && (
             <div className="panel">
-              <EmptyState message="没有匹配的词条，试试其他关键词或分类。" />
+              <EmptyState message="没有匹配的词条。" />
             </div>
           )}
           {visible.map((entry) => (
@@ -261,7 +261,7 @@ export function GlossaryView({
       </div>
 
       <p className="footnote">
-        说明：本词典为 Trade Game 教学口径，与具体数据源实现、软件版本相关；涉及交易规则、费率、涨跌停与税费的内容以交易所和监管机构官方最新公告为准。
+        说明：词条用于教学解释与口径参考；涉及交易规则、费率、涨跌停与税费的内容以交易所和监管机构最新公告为准。
         各数据面板标题旁的 <strong>?</strong> 按钮可展开该面板的口径摘要，并跳转到对应词条。
       </p>
     </div>

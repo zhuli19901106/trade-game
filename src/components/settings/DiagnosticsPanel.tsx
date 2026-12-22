@@ -80,7 +80,7 @@ export function DiagnosticsPanel() {
             日志与诊断包（本机排障）
           </div>
           <div className="panel-subtitle">
-            汇总应用版本、运行环境、数据源健康状态、缓存与本机数据计数、最近脱敏运行事件；导出一个 JSON 诊断包便于人工或 AI 排障。诊断包不包含自选备注、复盘正文、日志正文、API Key 或账户信息（本软件没有券商账户），仅保存在本机、不上传。
+            汇总应用版本、运行环境、数据源状态、缓存与本地数据计数及最近运行事件，用于排查问题。诊断包不包含自选备注、复盘正文、日志正文、API Key 或账户信息，仅保存在本机。
           </div>
         </div>
       </div>
@@ -141,7 +141,7 @@ export function DiagnosticsPanel() {
         <details className="diagnostics-events" open>
           <summary>最近运行事件（{events.length} 条，最多保留 300 条；仅脱敏摘要）</summary>
           {events.length === 0 ? (
-            <p className="muted small-text">暂无记录的事件。API 校验错误、数据源失败与诊断包导出会记录在这里。</p>
+            <p className="muted small-text">暂无事件记录。</p>
           ) : (
             <ul className="diag-event-list">
               {events.slice().reverse().map((event, index) => (

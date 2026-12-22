@@ -178,7 +178,7 @@ export function BackupPanel() {
     if (!preview || importing) return;
     if (mode === 'replace') {
       const ok = window.confirm(
-        '覆盖导入（replace）会替换备份中出现分区里的现有数据（自选、预警、关注池/方案、复盘、日志、学习进度、我的基金，若包含实验档案也会替换）。确定继续吗？',
+        '覆盖导入会替换备份中对应分区的现有数据（自选、预警、关注池与方案、复盘、日志、学习进度、我的基金及可选实验档案）。确定继续吗？',
       );
       if (!ok) return;
     }
@@ -245,7 +245,7 @@ export function BackupPanel() {
                 导出备份
               </h3>
               <p className="muted small-text">
-                生成一个版本化 JSON 备份（含导出时间与免责声明），下载到本机。默认不含实验档案，避免文件过大。
+                导出本机数据备份（JSON），默认不含实验档案。
               </p>
             </div>
           </div>
@@ -279,7 +279,7 @@ export function BackupPanel() {
                 从备份导入
               </h3>
               <p className="muted small-text">
-                先选择备份 JSON 文件，页面会显示核对信息，再选择「合并（merge）」或「覆盖（replace）」并确认导入；非法条目进入跳过明细，不会破坏旧数据。
+                选择备份文件后核对内容，再以合并或覆盖方式导入；无效条目会跳过，不覆盖现有数据。
               </p>
             </div>
           </div>
@@ -301,7 +301,7 @@ export function BackupPanel() {
               <FileUp size={14} />
               选择备份文件…
             </button>
-            <span className="muted small-text">支持本软件导出的 `tradegame-backup` v1/v2 JSON（旧版 v1 可导入）。</span>
+            <span className="muted small-text">支持本软件导出的备份文件（含旧版）。</span>
           </div>
         </div>
       </div>
@@ -424,7 +424,7 @@ export function BackupPanel() {
       )}
 
       <p className="footnote">
-        备份文件只保存在你选择下载的位置；本页面不会上传或同步到云端。学习进度/日志/复盘等均为本机学习数据，不构成投资建议。口径说明：
+        备份文件仅保存在你选择的位置，不会上传或同步到云端；内容不构成投资建议。口径说明：
         <GlossaryLink id="data-backup" label="数据备份与恢复" />
       </p>
     </section>

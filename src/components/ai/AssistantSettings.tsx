@@ -303,7 +303,7 @@ export function ModelSettingsPanel({
           />
         </div>
         <div className="ai-field">
-          <label htmlFor="ai-base-url">API Base（OpenAI 兼容）</label>
+          <label htmlFor="ai-base-url">接口地址（OpenAI 兼容）</label>
           <input
             id="ai-base-url"
             value={form.base_url}
@@ -311,7 +311,7 @@ export function ModelSettingsPanel({
             placeholder="https://api.openai.com/v1"
             spellCheck={false}
           />
-          <span className="small-text muted">chat 路径：{form.base_url.replace(/\/$/, '') || '…'}/chat/completions；探测：/models</span>
+          <span className="small-text muted">填写 OpenAI 兼容接口地址，通常以 /v1 结尾。</span>
         </div>
         <div className="ai-field">
           <label htmlFor="ai-api-key">API Key（仅本机保存，不回显）</label>
@@ -332,8 +332,8 @@ export function ModelSettingsPanel({
           />
           <span className="small-text muted">
             {editingProfile?.has_api_key
-              ? '已保存密钥；留空不修改，输入新值将替换。'
-              : '未保存密钥；本地/内网无鉴权接口可留空。'}
+              ? '密钥已保存；留空保持不变，输入新值将替换。'
+              : '密钥仅保存在本机；无鉴权接口可留空。'}
             {editingProfile?.has_api_key && (
               <label className="ai-inline-check">
                 <input
@@ -341,7 +341,7 @@ export function ModelSettingsPanel({
                   checked={clearKey}
                   onChange={(event) => setClearKey(event.target.checked)}
                 />{' '}
-                保存时清除已保存密钥
+                清除已保存的密钥
               </label>
             )}
           </span>
@@ -424,18 +424,6 @@ export function ModelSettingsPanel({
             placeholder="如 128000"
           />
         </div>
-        <div className="ai-field">
-          <label htmlFor="ai-max-steps">单轮最大工具步数（1–12）</label>
-          <input
-            id="ai-max-steps"
-            type="number"
-            min={1}
-            max={12}
-            value={config.max_steps}
-            disabled
-            title="可在配置接口调整，默认 8"
-          />
-        </div>
       </div>
 
       {error && (
@@ -471,15 +459,14 @@ export function ModelSettingsPanel({
           onClick={() => void saveProfile(true)}
         >
           {busy === 'save-activate' ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
-          保存并设为当前
+          保存并启用
         </button>
         <span className="muted small-text">
-          当前生效：{active?.name ?? '—'}（{active?.model || '未配置模型'}）
-          {active?.configured ? ' · 已就绪' : ' · 尚未配置'}
+          当前启用：{active?.name ?? '—'}（{active?.model || '未配置模型'}）
         </span>
       </div>
       <p className="footnote">
-        API Key 使用当前用户 DPAPI 加密保存于本机 data/ai/config.json，不会返回给界面，也不会进入备份、诊断包或运行日志；请求只发送到你填写的 OpenAI 兼容接口。模型输出可能有误，不代表投资建议。
+        API Key 仅保存在本机并使用当前 Windows 用户加密，不会回显，也不进入备份或诊断包。模型输出仅供参考，不构成投资建议。
       </p>
     </div>
   );
@@ -544,7 +531,7 @@ export function SkillsSettingsPanel({
   }
 
   async function deleteSkill(name: string) {
-    if (!window.confirm(`确定删除自定义技能「${name}」吗？此操作只删除本机 data/ai/skills/ 下该技能目录。`)) return;
+    if (!window.confirm(`确定删除自定义技能「${name}」吗？`)) return;
     setBusy(`delete:${name}`);
     setError(null);
     setMessage(null);
@@ -596,7 +583,7 @@ export function SkillsSettingsPanel({
       <div className="ai-settings-row">
         <div className="small-text muted">
           内置 {skills?.builtin_count ?? 0} 个 · 自定义 {skills?.custom_count ?? 0} 个 · 已启用{' '}
-          {skills?.enabled_count ?? 0} 个（提示词只注入名称与描述，正文由 skill_read 按需加载）
+          {skills?.enabled_count ?? 0} 个
         </div>
         <div className="ai-settings-actions">
           <input
@@ -614,7 +601,7 @@ export function SkillsSettingsPanel({
             onClick={() => fileInputRef.current?.click()}
           >
             {busy === 'import' ? <Loader2 size={13} className="spin" /> : <Upload size={13} />}
-            导入技能 zip
+            导入技能包
           </button>
         </div>
       </div>
@@ -689,7 +676,7 @@ export function SkillsSettingsPanel({
       )}
 
       <p className="footnote">
-        技能包结构：zip 顶层一个文件夹含 SKILL.md，或最外层直接是 SKILL.md；支持 .md/.txt/.json/.yaml/.yml/.csv/图片，禁止脚本/可执行文件、符号链接与 .. 路径。自定义技能保存在本机 data/ai/skills/。技能正文是操作指南，与系统规则冲突时以系统规则（只读、数据诚实、不构成投资建议）为准。
+        技能包为 zip 文件，需包含 SKILL.md（含 name、description 与操作说明）及可选的文本或图片资源。导入后仅保存在本机，可在列表中启用或停用。
       </p>
     </div>
   );
@@ -778,7 +765,7 @@ export function McpToolsPanel() {
     return (
       <div className="ai-settings-panel">
         <div className="state-box">
-          <Loader2 size={18} className="spin" /> 正在读取 MCP 与工具清单…
+          <Loader2 size={18} className="spin" /> 正在读取工具清单…
         </div>
       </div>
     );
@@ -798,11 +785,11 @@ export function McpToolsPanel() {
       <section className="ai-mcp-box">
         <div className="ai-skill-title">
           <ShieldCheck size={15} className="accent-icon" />
-          <strong>MCP 服务（本机只读）</strong>
+          <strong>MCP 服务（仅本机）</strong>
           <span className="badge badge-live">{mcp?.protocol ?? 'mcp'}</span>
         </div>
         <div className="ai-field">
-          <label>当前会话端点（Streamable HTTP JSON-RPC）</label>
+          <label>服务地址（当前会话有效）</label>
           <div className="ai-model-row">
             <code className="ai-endpoint">{mcp?.endpoint ?? '—'}</code>
             <button
@@ -816,7 +803,7 @@ export function McpToolsPanel() {
           </div>
         </div>
         <div className="ai-field">
-          <label>MCP 客户端配置示例（本地端口随重启变化）</label>
+          <label>客户端配置示例（应用重启后地址可能变化）</label>
           <pre className="ai-pre">{JSON.stringify(mcp?.sample_config ?? {}, null, 2)}</pre>
           <button
             type="button"
@@ -832,7 +819,7 @@ export function McpToolsPanel() {
 
       <div className="ai-settings-row">
         <div className="small-text muted">
-          共 {tools?.count ?? 0} 个只读工具 · 资源：教程 {mcp?.resources.docs ?? 0} 篇 + 技能{' '}
+          只读工具 {tools?.count ?? 0} 个 · 教程 {mcp?.resources.docs ?? 0} 篇 · 技能{' '}
           {mcp?.resources.skills ?? 0} 个
         </div>
         <span className="badge badge-live">

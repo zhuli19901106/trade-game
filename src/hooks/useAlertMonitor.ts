@@ -61,7 +61,7 @@ export function useAlertMonitor(): AlertMonitorState {
     if (!triggers.length) return;
     setToast({
       id: `${Date.now()}`,
-      title: `规则触发 ${triggers.length} 条 · 值得看一眼`,
+      title: `规则触发 ${triggers.length} 条 · 值得研究`,
       lines: triggers.slice(0, 4).map((item) => `${item.name}：${item.reason}`),
     });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);

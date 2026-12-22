@@ -750,7 +750,7 @@ export function FactorLabPanel() {
               {status && status.state === 'idle' && (
                 <>
                   <div className="muted small-text">
-                    尚未构建该股票池的研究面板。构建会读取历史指数成分快照并下载后复权日线；抽样 30 只约需 2–3 分钟，完整沪深300/中证500 首次约需 15–30 分钟（逐只约 3–4 秒），期间可离开页面稍后回来。
+                    尚未构建该股票池的研究面板。构建会读取历史成分快照并下载日线；抽样池约需 2–3 分钟，完整沪深300/中证500 首次约需 15–30 分钟，可离开页面稍后查看。
                   </div>
                   <div className="factor-build-row">
                     <label className="small-text muted">
@@ -833,7 +833,7 @@ export function FactorLabPanel() {
                   </div>
                   {status.meta.size_basis.startsWith('sample_') && (
                     <div className="banner banner-warn compact-banner">
-                      当前为抽样股票池（{sizeBasisText(status.meta.size_basis)}）：IC、分组与多空结果仅用于快速体验，不代表沪深300整体。
+                      当前为抽样股票池（{sizeBasisText(status.meta.size_basis)}）：结果仅用于流程教学，不代表沪深300整体。
                     </div>
                   )}
                   {status.meta.is_demo && (
@@ -1068,7 +1068,7 @@ export function FactorLabPanel() {
                       ))}
                     </div>
                     <p className="footnote">
-                      IC 加权：每个信号日只用 exit_date ≤ 信号日的已实现成分 RankIC，取最近 N 期均值、负值截断为 0 后归一；任一成分不足 3 期（预热期）或合计 ≤0 时退回等权。权重随期漂移，历史 IC 不预示未来，IC 加权同样可能过拟合或失效——务必结合样本外验证一起读。
+                      IC 加权：每个信号日仅使用已实现的成分 RankIC，取最近 N 期均值并归一；预热期不足或合计不大于 0 时退回等权。权重随期变化，历史 IC 不预示未来，请结合样本外验证阅读。
                     </p>
                   </>
                 )}
@@ -1090,7 +1090,7 @@ export function FactorLabPanel() {
                   </button>
                 </div>
                 <p className="footnote">
-                  顺序正交化：后面的因子对前面已正交化的成分做每日横截面 OLS 取残差，降低重复暴露；顺序不同结果可能略有差异，不保证提升样本外表现。
+                  顺序正交化：后续因子对前面已正交化的成分逐日做横截面回归取残差，以降低重复暴露；结果依赖顺序，不保证提升样本外表现。
                 </p>
               </div>
             )}
@@ -1107,7 +1107,7 @@ export function FactorLabPanel() {
                     <>
                       <div className="muted small-text">
                         尚未构建 PIT 财务面板：按 BaoStock 季度/年度指标（profit/growth）逐只读取并按公告日 pub_date
-                        对齐。抽样 30 只约需 3–5 分钟，完整沪深300 约 30–60 分钟；后台构建，可离开页面稍后回来。
+                        对齐。抽样池约需 3–5 分钟，完整沪深300 约 30–60 分钟；后台构建，可离开页面稍后查看。
                       </div>
                       <button
                         type="button"
@@ -1634,7 +1634,7 @@ export function FactorLabPanel() {
             )}
             {result.dataset.size_basis.startsWith('sample_') && (
               <div className="banner banner-warn compact-banner">
-                当前股票池为抽样（{sizeBasisText(result.dataset.size_basis)}）：结果仅用于体验因子分析流程，不能代表沪深300整体。
+                当前股票池为抽样（{sizeBasisText(result.dataset.size_basis)}）：结果仅用于流程教学，不代表沪深300整体。
               </div>
             )}
 
@@ -1722,7 +1722,7 @@ export function FactorLabPanel() {
                         </table>
                       </div>
                       <p className="footnote">
-                        信号日 T 的权重只使用 exit_date ≤ T 的已实现调仓期 RankIC（与主检验同调仓周期、共同起点）；权重随期漂移，历史 IC 不预示未来。
+                        信号日 T 的权重仅使用已实现调仓期的 RankIC（与主检验同周期、同起点）；权重随期变化，历史 IC 不预示未来。
                       </p>
                     </details>
                   )}
@@ -2024,7 +2024,7 @@ export function FactorLabPanel() {
                   <div>
                     <div className="panel-title">样本外验证与参数台账</div>
                     <div className="panel-subtitle">
-                      参数只用样本内数据挑选，再看同一参数在样本外/滚动前推中的表现；同时记录尝试次数，避免“只看最好看的一次”。
+                      参数仅使用样本内数据挑选，再观察其在样本外与滚动前推中的表现；同时记录参数尝试次数。
                     </div>
                   </div>
                 </div>
@@ -2206,8 +2206,7 @@ export function FactorLabPanel() {
                 <div>
                   <div className="panel-title">保存到实验档案</div>
                   <div className="panel-subtitle">
-                    把当前因子检验（含样本外验证）连同数据版本与参数保存为本地 JSON + Markdown 草稿，写入{' '}
-                    <code>data/experiments/</code>，可在「实验档案」页签查看与导出。
+                    把当前因子检验（含样本外验证）连同数据版本与参数保存为实验档案，可在「实验档案」页签查看与导出。
                   </div>
                 </div>
               </div>

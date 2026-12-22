@@ -595,14 +595,14 @@ export function BacktestPage() {
           </form>
 
           <p className="footnote">
-            本回测全部逻辑自写并公开假设：单标的、全仓、100 股/份整手、日线前复权。它用于理解回测机制，不是可实现的业绩承诺。
+            回测假设：单标的、全仓、100 股/份整手、日线前复权。结果仅用于理解回测机制，不代表可实现收益。
           </p>
         </aside>
 
         <div className="lab-results">
           {loading && !result && (
             <section className="panel">
-              <LoadingState text="正在加载行情并回测…首次拉取可能需要几秒钟" />
+              <LoadingState text="正在加载行情并计算回测…" />
             </section>
           )}
           {error && !result && (
@@ -635,7 +635,7 @@ export function BacktestPage() {
 
               {result.is_demo && (
                 <div className="banner banner-warn">
-                  当前回测使用的是<strong>演示数据</strong>：真实数据源暂不可用或已开启强制演示模式，结果仅用于验证流程。
+                  当前使用<strong>演示数据</strong>：真实数据源暂不可用，结果仅用于流程验证。
                 </div>
               )}
 
@@ -793,7 +793,7 @@ export function BacktestPage() {
                 )}
 
                 {result.correct.trades.length === 0 ? (
-                  <div className="state-box compact">区间内没有产生交易信号，可尝试调整均线窗口、扩大区间或更换标的。</div>
+                  <div className="state-box compact">区间内没有产生交易信号，可调整均线窗口、区间或标的。</div>
                 ) : (
                   <div className="table-scroll trades-scroll">
                     <table className="data-table trade-table">

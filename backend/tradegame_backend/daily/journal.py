@@ -225,7 +225,7 @@ def compute_journal_tips(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "high_emotion_no_reason",
             "高情绪但理由不足",
             f"有 {len(high_emotion)} 条决策 / 交易复盘在情绪评分 5 时，正文理由不足 10 字。"
-            "情绪强烈时更容易做出事后难以解释的决定，建议补记当时的理由与反方观点（仅提示）。",
+            "情绪较高时建议补充记录当时的理由与反方观点（仅提示）。",
             high_emotion,
         )
 
@@ -251,7 +251,7 @@ def compute_journal_tips(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "missing_exit_plan",
             "未提及退出条件",
             f"有 {len(missing_exit)} 条决策 / 交易复盘的标题、正文与标签均未提到止损、止盈或退出条件（关键词检查）。"
-            "这不等于你一定没有计划，只是提醒把退出条件写下来（仅提示）。",
+            "建议补充明确的退出条件（仅提示）。",
             missing_exit,
         )
 

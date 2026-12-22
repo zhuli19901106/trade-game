@@ -429,7 +429,7 @@ class BackupService:
         if ignored:
             warnings.append("备份中含未识别的分区，已忽略：" + "、".join(str(x) for x in ignored[:8]))
         if skipped:
-            warnings.append("部分条目无效已进入 skipped，原有文件未被破坏；请核对后再决定是否重新导入。")
+            warnings.append("部分条目无效已跳过，现有数据未受影响；请核对后再决定是否重新导入。")
         return {
             "ok": True,
             "mode": mode,

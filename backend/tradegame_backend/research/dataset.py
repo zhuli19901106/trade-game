@@ -80,10 +80,10 @@ UNIVERSES: dict[str, dict[str, Any]] = {
     },
     "hs300_sample": {
         "id": "hs300_sample",
-        "label": "沪深300抽样30只（快速体验）",
+        "label": "沪深300抽样30只（流程教学）",
         "index": "hs300",
         "sample_size": 30,
-        "description": "从沪深300历史成分并集中等距抽取 30 只，用于快速体验因子检验流程；不代表指数整体。",
+        "description": "从沪深300历史成分并集中等距抽取 30 只，用于因子检验流程教学；不代表指数整体。",
         "estimated_stocks": 30,
     },
     "demo": {

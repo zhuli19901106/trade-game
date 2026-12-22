@@ -882,3 +882,12 @@
   5. **打包/回归**：`pyproject.toml` 运行时依赖加 `httpx>=0.28`；PyInstaller spec datas 增加 `ai/builtin_skills` 与 `ai/glossary_index.json`；`build-installer.cjs` 自动运行 `build:ai-glossary`；core 测试新增第 7 项校验 AI glossary 与 glossary.ts 同步；smoke 增加 `#/assistant`（21 路由）；`docs/product/ai-assistant-plan.md` 作为设计基线；`data/ai/config.json`/会话/自定义技能不进备份 v2、不进诊断包。
 - **验证**：新增 `backend/tests/test_ai.py` 6 项（配置/DPAPI/探测/校验、OpenAI 客户端解析/流式/错误、技能内置/导入/zip 安全、工具只读覆盖 49 项不变量、Agent 工具循环/SSE/会话/sources/max_steps/未配置、会话 CRUD + MCP 全部方法）；全量 pytest **120 passed**；`npm run test:ui` **7/7**；`npm run build:ui` 通过；Electron（CDP 9333 + 本地 Mock OpenAI 服务）实测：未配置欢迎态→API 保存 Mock 配置（配置落盘仅 DPAPI 密文、界面仅掩码）→发送问题触发 `market_status` 工具轨迹+流式最终回答+来源「腾讯行情/交易日历 · 2026-12-22」→模型弹窗探测成功发现 2 个模型→MCP 页签显示端点/示例配置/7 个领域 49 工具→行情页标题栏「问 AI」跳转带上下文 chip；开发模式 smoke 21/21；重新打包 `npm run build:installer`（含 AI 资源）并验证安装产物无裸源码。
 - **局限**：模型质量依赖用户配置接口，可能误读/幻觉（已用只读工具+来源 meta+技能规则+提示降低，尚无自动幻觉评测集）；MCP 仅本机 HTTP 无鉴权、无 stdio 启动器、端口随会话变化；无 AI 写操作审批流（设计上不做写操作）；AI 配置/会话/技能不进备份；不内置任何模型或 Key。
+
+
+## 2026-12-22 · D-073 界面文案系统性清理（正式、简明、用户导向）
+
+- **背景**：用户指出 AI 辅助开发常见问题：界面小字混入开发/讨论细节与口语化表达，要求对全产品文案做一次系统扫描与清理，统一为正式、用户友好、简明扼要。
+- **处理**：逐文件扫描 `src/**/*.tsx` 与后端返回给界面的说明文本，清理：开发路径与实现细节（`data/...`、`data/ai/sessions/`、`APPdata`、脚本命令、DPAPI/localStorage/HTTP JSON-RPC/token 等）；内部编号与过程记录（S5-xxx、Phase Mx、PLT-xxx、日期决定、“按用户意见/暂缓”等）；口语化/塑料感措辞（“今天想研究什么”“值得看一眼”“不伪造”“悄悄省略”“试试”“一键”“直接按”“务必”“先看…再挑最好的参数”等）；保留必要的数据口径/演示与缓存标注/免责声明/只读说明，改写为简洁正式表述。
+- **主要改动**：AI 助手页与设置（欢迎区移除三张说明卡、副标题/空态/上下文/提示词/技能与 MCP 面板精简，去掉开发路径与实现术语）；设置页（运行环境精简为数据目录/日历/缓存等必要项、只读原则与本地存储改写、路线图去除编号/日期/内部决策改为产品能力清单）；基金页与实验室路线图（去除 S5/D 编号与“暂缓/按用户意见”，改为数据说明与研究工具入口）；日常闭环/自选/详情/实验室/学习中心各面板提示与 save/delete 文案去除文件路径与口语化措辞；`CommandPalette` 页面副标题、`App`/`api client` 连接状态、`useAlertMonitor` 标题、`perf` 说明同步；后端 `daily/alerts|review|journal|backup|screener`、`research/*`、`fund_research`、`trading_calendar`、`ai/service|config` 的界面说明文本同步，`glossary.ts` 清理“悄悄/不补 0/快速体验/一键/旧闻轰炸”等措辞并重生成 `ai/glossary_index.json`（AI 词典同步测试通过）。
+- **验证**：`npm run build:ui` 通过；全量 pytest **120 passed**；`npm run test:ui` **7/7**；Electron 开发模式 `#/assistant` 文案检查与 smoke **21/21**（0 console/exception/HTTP≥400）。未改动任何功能逻辑与数据结构。
+- **约束**：后续新增 UI 文案沿用本约定：仅面向用户描述功能与状态，不写开发路径、字段名、内部编号、过程决定或个人讨论；数据口径、演示/缓存标注与“不构成投资建议”保留但力求短句化。

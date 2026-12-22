@@ -196,7 +196,7 @@ export function FundsPage() {
     <div className="page">
       <PageHeader
         title="基金与 ETF 观察"
-        subtitle="用净值、费率、回撤与风险调整收益认识一只基金；ETF 的实时 K 线可在「行情」与「实验室」查看。"
+        subtitle="查看基金净值、费率、回撤、风险调整收益与深度研究；场内 ETF 可在行情页查看 ETF 资料。"
         actions={
           <button type="button" className="btn" onClick={overview.reload} disabled={overview.loading}>
             <RefreshCw size={14} className={overview.loading ? 'spin' : ''} />
@@ -360,7 +360,7 @@ export function FundsPage() {
           </div>
 
           {filtered.length === 0 ? (
-            <EmptyState message="没有符合筛选条件的基金，试试清空搜索或切换类别。" />
+            <EmptyState message="没有符合条件的基金，请调整筛选条件。" />
           ) : (
             <div className="table-scroll">
               <table className="data-table fund-table">
@@ -644,11 +644,11 @@ export function FundsPage() {
                 </dd>
               </dl>
               <div className="callout">
-                <div className="callout-title">怎么看这只基金？</div>
+                <div className="callout-title">评估要点</div>
                 <ul className="plain-list">
-                  <li>先看<strong>最大回撤</strong>：它描述最坏情况下你要承受多深的浮亏。</li>
-                  <li>再看<strong>费率</strong>：长期持有中，1.5% 与 0.5% 的差距会被复利放大。</li>
-                  <li>最后看<strong>同类排名与风格</strong>：星级只在同类基金之间比较，不代表未来收益。</li>
+                  <li><strong>最大回撤</strong>：历史区间内自高点回落的最大幅度。</li>
+                  <li><strong>费率</strong>：长期持有时，费率差异会明显影响累计收益。</li>
+                  <li><strong>同类排名与风格</strong>：仅反映历史特征，不代表未来收益。</li>
                 </ul>
                 <button
                   type="button"
@@ -668,24 +668,20 @@ export function FundsPage() {
 
       <section className="panel roadmap-panel">
         <div className="panel-header">
-          <div className="panel-title">基金模块进展与后续方向</div>
+          <div className="panel-title">数据说明</div>
         </div>
         <div className="roadmap-list">
           <div className="roadmap-item">
-            <span className="badge badge-live">已完成</span>
-            <span>S5-001：接入场外基金真实净值/累计净值、阶段收益、回撤、波动与夏普比率；每只基金独立缓存，失败时依次回退缓存或明确标注的演示数据。</span>
+            <span className="badge badge-live">场外基金</span>
+            <span>净值、累计净值、阶段收益、回撤、波动、费率、规模与经理来自东方财富公开数据；数据源不可用时回退缓存或标注演示数据。</span>
           </div>
           <div className="roadmap-item">
-            <span className="badge badge-live">已完成</span>
-            <span>S5-002：沪深 ETF 资料页（行情页「ETF 资料」）接入折溢价/IOPV、跟踪指数与 1y/3y 跟踪误差、管理/托管费与季报前十大股票/债券持仓；债券/黄金/QDII 明确显示未计算原因。</span>
+            <span className="badge badge-live">ETF 资料</span>
+            <span>沪深 ETF 的折溢价、跟踪误差、费率与季报前十大持仓在行情页「ETF 资料」查看；债券与 QDII 暂未计算跟踪误差。</span>
           </div>
           <div className="roadmap-item">
-            <span className="badge badge-live">已完成</span>
-            <span>S5-003：基金深度研究（本页下方）——风险调整收益（含索提诺/正收益日占比）、教学星级解释、简化风格箱（前十大持仓市值/PE/PB 代理，方法演示、非晨星官方）与同类组经理/规模/费率对比。</span>
-          </div>
-          <div className="roadmap-item">
-            <span className="badge badge-muted">暂缓</span>
-            <span>衍生品专题仍按 2026-12-20 决定暂缓；Electron 安装包与自动更新按用户意见不急。</span>
+            <span className="badge badge-live">深度研究</span>
+            <span>包含风险调整收益、教学星级解释、简化风格箱（方法演示，非晨星官方评级）以及同类组经理、规模与费率对比。</span>
           </div>
         </div>
       </section>

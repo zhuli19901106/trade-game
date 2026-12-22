@@ -33,7 +33,7 @@ export function BreadthPanel({ trading, refreshNonce }: BreadthPanelProps) {
           <p><strong>涨跌家数：</strong>东方财富 ulist 指数附带字段 f104/f105/f106，汇总沪市、深市、北证（对应上证指数、深证成指、北证50）。</p>
           <p><strong>涨停 / 跌停 / 炸板 / 连板：</strong>东方财富涨停池、跌停池、炸板池总数；“连板”指连续涨停 ≥2 板的家数，“最高板”为当日最高连板数。</p>
           <p><strong>温度公式（0–100）：</strong>{temperature?.formula || '0.45×上涨占比 + 0.30×涨停/(涨停+跌停) + 0.25×指数平均涨跌幅映射'}；分数区间：&lt;25 冰点、25–45 偏冷、45–60 中性、60–80 偏暖、≥80 火热。</p>
-          <p><strong>注意：</strong>仅由真实行情统计计算，<strong>不含社区/股吧舆情</strong>，也不做 AI 模拟情绪。温度为教学指标，不是买卖信号。</p>
+          <p><strong>说明：</strong>市场温度仅基于行情统计计算，不含社区舆情；指标仅用于教学，不构成买卖信号。</p>
           <p className="glossary-link-row">
             <GlossaryLink id="market-temperature" label="市场温度" />
             <GlossaryLink id="breadth" label="涨跌家数" />

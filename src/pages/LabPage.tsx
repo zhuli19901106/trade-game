@@ -641,7 +641,7 @@ export function LabPage({
                 <div className="panel-header">
                   <div>
                     <div className="panel-title">净值走势（起点归一为 1.0）</div>
-                    <div className="panel-subtitle">展示同样 1 元在不同标的上的累计变化，避免被绝对价格误导。</div>
+                    <div className="panel-subtitle">展示同样 1 元在不同标的上的累计变化，便于比较不同价格标的的表现。</div>
                   </div>
                 </div>
                 {lineOption && <EChart option={lineOption} height={340} />}
@@ -792,31 +792,31 @@ export function LabPage({
           <section className="panel roadmap-panel">
             <div className="panel-header">
               <div>
-                <div className="panel-title">实验室后续方向</div>
-                <div className="panel-subtitle">每个实验都遵循同一条路径：问题 → 假设 → 最小实现 → 复盘。</div>
+                <div className="panel-title">研究工具</div>
+                <div className="panel-subtitle">研究流程：提出问题 → 建立假设 → 设计实验 → 记录复盘。</div>
               </div>
             </div>
             <div className="roadmap-cards">
               <div className="roadmap-card">
-                <span className="badge badge-live">已上线</span>
+                <span className="badge badge-live">可用</span>
                 <strong>双均线回测</strong>
-                <p>次日开盘成交、佣金 / 印花税 / 滑点、涨跌停约束，并排对比「错误示范」。</p>
+                <p>次日开盘成交、佣金、印花税、滑点与涨跌停约束，并对照忽略约束的错误示范。</p>
                 <button type="button" className="link-btn" onClick={() => navigate('/backtest')}>
                   进入策略回测 <ArrowRight size={12} />
                 </button>
               </div>
               <div className="roadmap-card">
-                <span className="badge badge-live">已上线</span>
+                <span className="badge badge-live">可用</span>
                 <strong>因子分组检验</strong>
-                <p>按动量 / 价值 / 质量等因子分组，计算 RankIC、换手率、多空组合与样本外验证。</p>
+                <p>按动量、价值、质量等因子分组，计算 RankIC、换手率、多空组合并做样本外验证。</p>
                 <button type="button" className="link-btn" onClick={() => navigate('/lab?tab=factors')}>
                   进入因子检验 <ArrowRight size={12} />
                 </button>
               </div>
               <div className="roadmap-card">
-                <span className="badge badge-muted">暂缓</span>
-                <strong>期权隐含波动率</strong>
-                <p>衍生品（期权/期货等）按 2026-12-20 决定暂不作方向；学习中心已提供 07 入门与《期权、期货及其他衍生品》6 讲经典研读（仅理论推演，不接入交易/回测）。</p>
+                <span className="badge badge-muted">暂未接入</span>
+                <strong>期权与期货</strong>
+                <p>衍生品行情与回测暂未接入；学习中心提供基础课程与《期权、期货及其他衍生品》研读。</p>
               </div>
             </div>
           </section>

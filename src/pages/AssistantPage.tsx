@@ -91,12 +91,12 @@ interface AiStreamEvent {
 }
 
 const QUICK_PROMPTS = [
-  '用三句话概括今天的市场状态与主要指数（标注来源与时间）',
-  '查看我的自选与预警摘要，列出值得研究的 3 个问题',
-  '介绍易方达消费行业股票A（110022）的深度研究要点与局限',
-  '对比 110022 与 519736 的关键指标（不构成推荐）',
-  '把「自选里涨幅大于 2% 的股票」转成条件选股 JSON 并用候选池验证（只展示不保存）',
-  '解释夏普比率、索提诺比率和卡玛比率的区别',
+  '概括今天的市场状态与主要指数',
+  '查看我的自选与预警摘要，列出值得研究的问题',
+  '介绍易方达消费行业股票A（110022）的研究要点与局限',
+  '对比 110022 与 519736 的关键指标',
+  '把「自选里涨幅大于 2% 的股票」转换为条件选股条件并验证',
+  '比较夏普比率、索提诺比率和卡玛比率的区别',
 ];
 
 function errText(err: unknown): string {
@@ -540,7 +540,7 @@ export function AssistantPage({
     <div className="page assistant-page">
       <PageHeader
         title="AI 助手"
-        subtitle="用自然语言读取 Trade Game 本机数据、教程与概念词典；工具全部只读，引用来源与演示/缓存标注，不构成投资建议。"
+        subtitle="查询本机数据、教程与概念词典，并整理为可核对的回答。所有工具均为只读。"
         actions={
           <>
             {activeProfile && (
@@ -590,7 +590,7 @@ export function AssistantPage({
             </div>
           )}
           {sessions.length === 0 ? (
-            <p className="muted small-text ai-session-empty">还没有历史会话；发送第一条消息后会保存在本机 data/ai/sessions/。</p>
+            <p className="muted small-text ai-session-empty">暂无历史会话。</p>
           ) : (
             <div className="ai-session-list">
               {sessions.map((item) => (
@@ -622,10 +622,7 @@ export function AssistantPage({
           )}
           <div className="ai-session-foot">
             <div className="small-text muted">
-              <ShieldCheck size={13} /> 所有工具只读：不会修改自选、预警、复盘、日志或我的基金。
-            </div>
-            <div className="small-text muted">
-              <Wrench size={13} /> 工具与公开数据可能回退演示/缓存，回答会标注来源与时间。
+              <ShieldCheck size={13} /> 助手仅读取本机数据，不会修改任何记录。
             </div>
           </div>
         </aside>
@@ -641,8 +638,6 @@ export function AssistantPage({
                 {activeProfile
                   ? `当前模型：${activeProfile.name}（${activeProfile.model || '未选模型'}）`
                   : '尚未配置模型'}
-                {config ? ` · ${config.status.tools_count} 个只读工具` : ''}
-                {skills ? ` · ${skills.enabled_count} 个启用技能` : ''}
               </div>
             </div>
             <div className="ai-chat-head-actions">
@@ -650,7 +645,7 @@ export function AssistantPage({
                 <BookOpen size={13} /> 技能
               </button>
               <button type="button" className="btn btn-sm" onClick={() => openSettings('mcp')}>
-                <Wrench size={13} /> MCP / 工具
+                <Wrench size={13} /> 工具与 MCP
               </button>
             </div>
           </div>
@@ -661,15 +656,15 @@ export function AssistantPage({
                 <div className="ai-welcome-icon">
                   <Sparkles size={22} />
                 </div>
-                <h2>今天想研究什么？</h2>
+                <h2>开始新对话</h2>
                 <p className="muted">
-                  我可以读取全景指数、板块、自选、预警、基金研究、每日复盘、学习进度与实验档案，并把结果整理成可复核的要点。
+                  可查询行情、自选、预警、基金、复盘与学习进度，回答会附带数据来源与时间。
                 </p>
                 {!usableProfile && config && (
                   <div className="banner banner-warn compact-banner ai-config-warning">
                     <AlertTriangle size={14} />
                     <span>
-                      还没有可用的模型配置。请填写 OpenAI 兼容的 API Base、API Key（本地模型可留空）与模型名，可点「探测模型」自动获取列表。
+                      尚未配置模型。请在「模型与技能」中填写接口地址、密钥与模型名称。
                     </span>
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => openSettings('model')}>
                       配置模型
@@ -688,20 +683,6 @@ export function AssistantPage({
                       {prompt}
                     </button>
                   ))}
-                </div>
-                <div className="ai-capability-grid">
-                  <div>
-                    <ShieldCheck size={14} /> <strong>只读边界</strong>
-                    <span>只读取本机与公开数据，不会替你修改任何记录。</span>
-                  </div>
-                  <div>
-                    <BookOpen size={14} /> <strong>口径可查</strong>
-                    <span>回答引用来源、时间、演示/缓存标记与词典/教程口径。</span>
-                  </div>
-                  <div>
-                    <Wrench size={14} /> <strong>MCP 可达</strong>
-                    <span>同一套只读工具也通过本机 MCP 端点向外部智能体开放。</span>
-                  </div>
                 </div>
               </div>
             ) : (
@@ -782,7 +763,7 @@ export function AssistantPage({
                             ) : (
                               <p className="muted small-text">
                                 {message.trace.some((item) => item.status === 'running')
-                                  ? '正在调用本机工具读取数据…'
+                                  ? '正在读取数据…'
                                   : '正在思考…'}
                               </p>
                             )}
@@ -856,8 +837,8 @@ export function AssistantPage({
                 }}
                 placeholder={
                   usableProfile
-                    ? '问市场、自选、预警、基金、复盘、指标口径…（Enter 发送，Shift+Enter 换行）'
-                    : '请先配置模型（右上角「模型与技能」）'
+                    ? '输入问题（Enter 发送，Shift+Enter 换行）'
+                    : '请先配置模型'
                 }
                 rows={3}
                 maxLength={12000}
@@ -868,9 +849,9 @@ export function AssistantPage({
                   value={selectedSkill}
                   onChange={(event) => setSelectedSkill(event.target.value)}
                   aria-label="指定技能（可选）"
-                  title="指定技能：会把该技能正文注入本轮系统提示；默认由助手按描述按需读取技能"
+                  title="指定本轮使用的技能"
                 >
-                  <option value="">技能：自动</option>
+                  <option value="">技能：自动选择</option>
                   {enabledSkills.map((skill) => (
                     <option key={skill.name} value={skill.name}>
                       {skill.name}
@@ -894,10 +875,7 @@ export function AssistantPage({
               </div>
             </div>
             <div className="ai-composer-hint small-text muted">
-              <span>AI 只读使用本机工具与公开数据；请自行核对来源与口径，不构成投资建议。</span>
-              <button type="button" className="link-btn" onClick={() => openSettings('mcp')}>
-                <Wrench size={12} /> 查看 MCP 地址与工具清单
-              </button>
+              <span>回答由模型生成，仅供参考；请核对数据来源与时间，不构成投资建议。</span>
             </div>
           </div>
         </section>
@@ -914,7 +892,7 @@ export function AssistantPage({
             <div className="ai-settings-head">
               <div className="panel-title">
                 <Settings size={15} className="accent-icon" />
-                模型、技能与智能可达性
+                模型、技能与工具设置
               </div>
               <button
                 type="button"
@@ -945,7 +923,7 @@ export function AssistantPage({
                 className={settingsTab === 'mcp' ? 'active' : ''}
                 onClick={() => setSettingsTab('mcp')}
               >
-                MCP 与工具
+                工具与 MCP
               </button>
             </div>
             <div className="ai-settings-body">
@@ -967,7 +945,7 @@ export function AssistantPage({
                   void loadSessions();
                 }}
               >
-                <RefreshCw size={13} /> 刷新配置/技能/会话
+                <RefreshCw size={13} /> 刷新
               </button>
               <button type="button" className="btn btn-sm" onClick={() => setSettingsOpen(false)}>
                 完成

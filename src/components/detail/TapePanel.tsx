@@ -304,7 +304,7 @@ export function TapePanel({ symbol }: { symbol: string }) {
         {intraday.loading && !i && <LoadingState text="加载分时走势…" />}
         {i?.is_demo && (
           <div className="banner banner-warn compact-banner">
-            当前分时走势为演示数据：真实数据源暂不可用或已开启强制演示模式，请勿据此做投资判断。
+            当前为演示数据：真实数据源暂不可用，请勿据此做投资判断。
           </div>
         )}
         {i && i.points.length === 0 && <EmptyState message="该标的暂无分时数据。" />}

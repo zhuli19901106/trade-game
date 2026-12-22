@@ -188,7 +188,7 @@ export function DisclosurePanel({ symbol }: { symbol: string }) {
         </label>
         <span className="muted small-text">
           规则自动标注：公告/快讯按<strong>标题关键词</strong>、研报按<strong>偏积极评级</strong>（买入/增持/推荐等）；
-          非编辑判断，可能漏标或误标。当前已加载 {importantLoaded} / {totalLoaded} 条标注为重要。
+          按规则自动标注，可能漏标或误标。当前已加载 {importantLoaded} / {totalLoaded} 条标注为重要。
         </span>
       </div>
 
@@ -224,7 +224,7 @@ export function DisclosurePanel({ symbol }: { symbol: string }) {
           <EmptyState
             message={
               announcementsAll.length > 0 && importantOnly
-                ? '当前公告按“只看重要”筛选后没有命中关键词规则的条目；该标注为自动规则，可能漏标，取消筛选可查看全部公告。'
+                ? '当前筛选条件下没有重要公告；重要标注为自动规则，可能漏标。'
                 : d.announcements.note || '该标的暂无公告。'
             }
           />
@@ -324,7 +324,7 @@ export function DisclosurePanel({ symbol }: { symbol: string }) {
           <p className="muted small-text disclosure-summary">
             在最近 <strong className="num">{d.news.scanned}</strong> 条 7×24 快讯中，按「
             {d.news.keywords.join(' / ') || '—'}」匹配到{' '}
-            <strong className="num">{d.news.matched_count}</strong> 条（仅关键词筛选，可能不完整；不支持翻页）。
+            <strong className="num">{d.news.matched_count}</strong> 条（关键词筛选，可能不完整）。
           </p>
         )}
         {state.error && !d && <ErrorState message={state.error} onRetry={state.reload} />}
@@ -333,8 +333,8 @@ export function DisclosurePanel({ symbol }: { symbol: string }) {
           <EmptyState
             message={
               newsAll.length > 0 && importantOnly
-                ? '当前快讯按“只看重要”筛选后没有命中标题关键词规则的条目；该标注为自动规则，可能漏标，取消筛选可查看全部匹配快讯。'
-                : `最近 ${d.news.scanned} 条快讯中未匹配到「${d.news.keywords.join(' / ') || '名称/代码'}」相关条目。快讯是实时信息流，未命中不代表没有相关事件，请以公告原文与正规媒体为准。`
+                ? '当前筛选条件下没有重要快讯；重要标注为自动规则，可能漏标。'
+                : `最近 ${d.news.scanned} 条快讯中未匹配到「${d.news.keywords.join(' / ') || '名称/代码'}」相关条目；未命中不代表没有相关事件，请以公告原文与正规媒体为准。`
             }
           />
         )}

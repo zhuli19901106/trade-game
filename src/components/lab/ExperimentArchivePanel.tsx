@@ -241,7 +241,7 @@ export function ExperimentArchivePanel() {
               <BookMarked size={15} className="accent-icon" /> 实验档案
             </div>
             <div className="panel-subtitle">
-              保存每次因子检验 / 收益归因的参数、数据版本、结果与局限；本地 JSON + Markdown 草稿，可复现、可对比。
+              保存每次因子检验、收益归因、策略回测或事件研究的参数、数据版本、结果与局限。
             </div>
           </div>
           <button type="button" className="btn btn-sm" onClick={() => listState.reload()}>
@@ -271,7 +271,7 @@ export function ExperimentArchivePanel() {
             ))}
           </div>
           <span className="muted small-text">
-            存放目录：<code>{listState.data?.root || 'data/experiments'}</code>
+            仅保存在本机。
           </span>
         </div>
         {actionError && <div className="banner banner-warn compact-banner">{actionError}</div>}
@@ -291,7 +291,7 @@ export function ExperimentArchivePanel() {
                 <EmptyState
                   message={
                     items.length === 0
-                      ? '还没有实验档案。在「因子检验」「收益归因」「策略回测」「事件研究」页签运行后点击「保存当前实验」，档案会出现在这里。'
+                      ? '暂无实验档案。在「因子检验」「收益归因」「策略回测」「事件研究」页签运行后保存即可在此查看。'
                       : '当前筛选条件下没有实验档案。'
                   }
                 />

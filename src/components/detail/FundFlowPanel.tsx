@@ -153,7 +153,7 @@ export function FundFlowPanel({ symbol }: { symbol: string }) {
         {state.loading && !data && <LoadingState text="加载个股资金流…" />}
         {data?.is_demo && (
           <div className="banner banner-warn compact-banner">
-            当前资金流为演示数据：东方财富资金流接口暂不可用（可能限流）或已开启强制演示模式，请勿据此判断真实资金动向。
+            当前为演示数据：资金流接口暂不可用，请勿据此判断真实资金动向。
           </div>
         )}
 

@@ -81,7 +81,7 @@ export function NewsPanel({ watchSymbols, watchNames, watchCodes, trading, refre
         <>
           <p><strong>快讯：</strong>来自新浪财经 7×24 直播接口，时间倒序展示标题与摘要；它属于媒体信息流，需与公告原文区分，不构成投资建议。</p>
           <p><strong>自选公告：</strong>来自东方财富公告接口，按自选列表中的 A 股股票代码查询（指数、ETF、场外基金不查询）；公告是公司法定披露，属于事实类信息。</p>
-          <p><strong>边界：</strong>本项目<strong>不接入社区/股吧，不做 AI 模拟舆情</strong>；资讯仅作为事实与线索，不把观点或情绪当证据。</p>
+          <p><strong>说明：</strong>公告为事实披露，快讯与研报分别为线索与机构观点；不包含社区或模拟情绪数据。</p>
           <p className="glossary-link-row">
             <GlossaryLink id="news" label="快讯与公告" />
             <GlossaryLink id="provenance" label="数据溯源" />

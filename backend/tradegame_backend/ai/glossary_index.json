@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-22T07:56:01.311Z",
+  "generated_at": "2026-12-22T08:32:15.829Z",
   "count": 72,
   "categories": [
     "行情与交易",
@@ -356,7 +356,7 @@
       "caveats": [
         "周/月线的“涨跌幅/区间统计”与复权口径相关，短区间或高分红标的前后复权可能差异明显。",
         "不同数据源的复权因子算法可能略有差异；严格回测应关注因子时点与未来函数风险。",
-        "港股“不复权”日线腾讯不提供成交额，区间日均成交额显示 —，不补 0。"
+        "港股“不复权”日线腾讯不提供成交额，区间日均成交额显示 —，不以 0 代替。"
       ],
       "related": [
         "ma",
@@ -991,7 +991,7 @@
       "detail": [
         "退市、被合并、长期停牌或表现太差被调出指数的公司如果被排除在样本外，剩下的自然是“幸存者”，其历史平均收益会偏高。",
         "本软件用 BaoStock 历史指数成分快照（每约 60 个交易日）确定每个信号日的股票池，避免直接用今天的沪深300/中证500成分回看历史；但已完全退市、数据源不再提供日线的个股仍可能缺失，属于残余偏差。",
-        "抽样股票池（如 hs300_sample）只用于快速体验，不代表指数整体，更不能用于推断全市场规律。"
+        "抽样股票池（如 hs300_sample）仅用于流程教学，不代表指数整体，也不能用于推断全市场规律。"
       ],
       "formula": "样本应包含每个历史时点“当时可投资”的全部成员，而不是“今天仍存在”的成员",
       "source": "研究数据集构建（research/dataset.py）与 caveats。",
@@ -1232,7 +1232,7 @@
       "detail": [
         "草稿接口 `GET /api/daily/review/draft?date=` 默认取最近交易日，每次生成使用**当前最新快照**，不回溯历史某日数据；若所选日期与最新数据交易日不同会明确标注。",
         "固定章节（sections）：`indices` 市场概览·指数快照、`breadth` 市场概览·广度与温度、`sectors` 板块主线、`moneyflow` 资金流（主力净流入·估算）、`watchlist` 自选与观察池、`alerts` 预警触发（读取本机预警规则与今日触发日志；尚未设置规则时显示引导说明）、`news` 公告与快讯、`experiments` 实验档案与学习。",
-        "每节带 `status`（`ok` / `partial` 部分降级 / `placeholder` 占位 / `unavailable` 不可用）与来源、时间、`is_demo`、`stale`；不可用时写明原因，不补 0、不悄悄省略。",
+        "每节带 `status`（`ok` / `partial` 部分降级 / `placeholder` 占位 / `unavailable` 不可用）与来源、时间、`is_demo`、`stale`；不可用时写明原因，不补零，也不省略说明。",
         "自动章节与「我的记录 / 明日关注」分开：点击「生成/刷新草稿」只更新自动章节，不覆盖手写记录；保存时合并为一份完整 Markdown。",
         "保存接口 `POST /api/daily/review/save` 写入 `data/daily/reviews/YYYY-MM-DD.json`（结构化：`markdown` / `auto_markdown` / `my_notes` / `sections` / `data_meta` / `caveats`）与同名 `.md`；支持历史列表、载入、复制、导出 `.md`、删除（二次确认）。",
         "预警触发章节读取「日常 → 预警中心」的本机规则与今日触发日志（尚无规则时显示引导）；快讯仅按自选名称/代码在最近 50 条 7×24 快讯中筛选、可能不完整；公告仅覆盖 A 股股票；重要性为关键词规则自动标注。"
@@ -1260,7 +1260,7 @@
       "detail": [
         "规则字段：`name`、`enabled`、`scope`（`symbol` 指定标的 / `watchlist` 自选或分组）、`type`、`params`（数值阈值）、`cooldown_minutes`（1–1440；新公告 ≥ 60、快讯关键词 ≥ 5）、`note`、`created_at` / `updated_at`、`last_triggered_at` / `last_triggered_day`。",
         "支持类型：`price_above` / `price_below`（价格 ≥ / ≤ 阈值，港股按港元）、`pct_change_up` / `pct_change_down`（涨幅 ≥ / 跌幅达到阈值，单位百分点）、`amplitude_above`（振幅 ≥ 阈值）、`volume_ratio_above`（量比 ≥ 阈值）、`new_announcement`（作用域内 A 股新公告）、`news_keyword`（7×24 快讯标题/摘要/标签命中作用域内标的名称或代码，仅关键词匹配、可能不完整）。",
-        "振幅 / 量比字段若快照未提供，评估会跳过该标的并在跳过明细里写明原因，不伪造触发；新公告 / 快讯规则首次评估先建立基线，之后出现新条目才触发，避免一次性旧闻轰炸。",
+        "振幅 / 量比字段若快照未提供，评估会跳过该标的并在跳过明细里写明原因；新公告 / 快讯规则首次评估先建立基线，之后出现新条目才触发，避免首次评估集中提示历史条目。",
         "冷却：同一规则同一标的在 `cooldown_minutes` 内只记录一次；冷却状态与 `last_triggered_at` 持久化在 `data/daily/alerts.json`，应用重启不重置。触发日志保存在 `data/daily/alert_log.json`，最多保留最近 1000 条。",
         "评估：自动评估仅在你打开应用、页面可见且处于交易时段时每 25 秒运行一次（休市不自动评估）；可随时手动「立即评估」（休市用最近交易日快照并在结果中注明）。应用关闭后不会监控；可选桌面通知默认关闭，需要系统通知权限。",
         "每条日志包含规则名 / 类型、标的、触发原因、快照值（价格 / 涨跌幅 / 振幅 / 量比 / 阈值 / 公告标题等）、来源、是否演示、是否缓存 / 过期与数据时间；支持按规则筛选、全部标为已读与清空（二次确认）。"
@@ -1348,7 +1348,7 @@
         "记录字段：`tasks [{id, done_at}]`（第一周 6 个任务 `week1-day1` ~ `week1-day6`）、`quizzes [{id, answer?, correct?, attempts, last_at}]`（题目 ID 形如 `章节slug#q1`，`correct` 为自评 true/false/null）、`concepts_read [glossary_id]`、`chapters_read [章节slug]`、`updated_at`。",
         "接口：`GET /api/daily/learning/progress`、`PATCH /api/daily/learning/progress`（局部更新；数组字段整体替换；服务层校验非法任务/题目 ID/超长答案等返回 400）；旧版本机 localStorage `tg.learn.progress.v1` 的章节已读标记会在首次加载时合并迁移到后端并移除旧键。",
         "章节阅读器底部会把「## 自测题」与「### 参考答案」解析为可作答题目：先写自己的答案并提交（记录作答次数）再核对参考答案，然后自评「答对 / 答错」；也可只查看参考答案不记录。概念词典每个词条可标记/取消已读。",
-        "学习中心总览显示四项进度百分比/计数及其分母（章节已读/课程总数、概念已读/词条总数、第一周任务/6、自测已作答题目数）；可一键清空全部学习进度（需确认）。"
+        "学习中心总览显示四项进度百分比/计数及其分母（章节已读/课程总数、概念已读/词条总数、第一周任务/6、自测已作答题目数）；可清空全部学习进度（需确认）。"
       ],
       "formula": null,
       "source": "后端 `daily/learning.py`（`LearningService`）；本地文件 `data/daily/learning_progress.json`；前端 `LearnPage.tsx`、`LearningProgressPanel.tsx`、`ChapterQuiz.tsx`、`GlossaryView.tsx`。",

@@ -111,7 +111,7 @@ export function FundSearchBox({ onSelectSymbol, onChanged }: FundSearchBoxProps)
           <Search size={14} className="search-icon" />
           <input
             className="input search-input"
-            placeholder="搜索场外基金：6 位代码 / 名称 / 拼音（如 009265、易方达消费）；回车可直接按代码加入"
+            placeholder="搜索场外基金（代码 / 名称 / 拼音）"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleKeyDown}
@@ -145,7 +145,7 @@ export function FundSearchBox({ onSelectSymbol, onChanged }: FundSearchBoxProps)
           </div>
           {results.length === 0 && !searching ? (
             <div className="callout compact-banner">
-              未找到匹配的场外基金。可检查代码/名称，或稍后重试远程搜索。
+              未找到匹配的场外基金，请调整关键词。
             </div>
           ) : (
             <ul className="fund-search-list">

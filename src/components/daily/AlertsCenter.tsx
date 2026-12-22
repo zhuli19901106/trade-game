@@ -573,7 +573,7 @@ export function AlertsCenter({ initialSymbol }: AlertsCenterProps) {
       <div className="banner banner-warn compact-banner alerts-notice">
         <Bell size={14} />
         <span>
-          <strong>应用关闭后不会监控：</strong>自动评估仅在你打开应用、页面可见且处于交易时段时每 25 秒运行一次；休市不会自动评估（可手动评估最新快照）。规则触发只表示“值得看一眼”，不是买卖建议，更不会自动下单。
+          <strong>评估时机：</strong>仅在应用打开、页面可见且处于交易时段时自动评估；休市或应用关闭后不运行，可手动评估最新快照。规则触发仅表示条件已满足，值得进一步研究，不构成买卖建议，也不会自动下单。
         </span>
       </div>
 
@@ -870,7 +870,7 @@ export function AlertsCenter({ initialSymbol }: AlertsCenterProps) {
           <section className="panel alerts-rules-panel">
             <div className="alerts-panel-head">
               <h3>规则列表（{rules.length}）</h3>
-              <span className="muted small-text">仅保存在本机 data/daily/alerts.json</span>
+              <span className="muted small-text">仅保存在本机</span>
             </div>
             {loading && !rulesData && <LoadingState text="正在加载预警规则…" />}
             {!loading && rulesData && rules.length === 0 && (
@@ -984,7 +984,7 @@ export function AlertsCenter({ initialSymbol }: AlertsCenterProps) {
             </div>
             {loading && !logData && <LoadingState text="正在加载触发日志…" />}
             {logData && logItems.length === 0 && (
-              <EmptyState message="还没有触发记录。规则命中后（手动评估或交易时段自动评估）会写在这里；同一规则同一标的在冷却期内不会重复记录。" />
+              <EmptyState message="暂无触发记录。规则命中后会记录在此；同一规则与标的在冷却期内不会重复记录。" />
             )}
             {logItems.length > 0 && (
               <div className="alerts-log-list">
@@ -1017,7 +1017,7 @@ export function AlertsCenter({ initialSymbol }: AlertsCenterProps) {
               </div>
             )}
             <p className="muted small-text alerts-log-foot">
-              日志最多保留最近 1000 条；当前共 {logData?.all_total ?? 0} 条。每条触发都记录规则、快照值、来源、是否演示与数据时间，方便你回查“当时为什么提示”。
+              日志最多保留最近 1000 条，当前共 {logData?.all_total ?? 0} 条。每条记录包含规则、快照值、来源、是否演示与数据时间，便于回查触发原因。
             </p>
           </section>
         </div>
@@ -1027,7 +1027,7 @@ export function AlertsCenter({ initialSymbol }: AlertsCenterProps) {
             <h3>评估与冷却规则</h3>
             <ul>
               <li>
-                <strong>自动评估：</strong>仅在你打开应用、页面可见且处于交易时段时，每 25 秒评估一次启用的规则；休市或应用关闭后不会在后台监控。
+                <strong>自动评估：</strong>仅在应用打开、页面可见且处于交易时段时自动评估启用的规则；休市或应用关闭后不运行。
               </li>
               <li>
                 <strong>手动评估：</strong>任何时间都可以点击「立即评估」，休市时使用最近交易日快照，并在结果中注明。
@@ -1036,17 +1036,17 @@ export function AlertsCenter({ initialSymbol }: AlertsCenterProps) {
                 <strong>冷却：</strong>同一规则同一标的在冷却期内只记录一次；冷却状态持久化，应用重启不会重置。
               </li>
               <li>
-                <strong>公告 / 快讯：</strong>首次评估先建立基线，之后出现新公告或新快讯命中才触发；快讯仅关键词匹配、可能不完整。
+                <strong>公告 / 快讯：</strong>首次评估建立基线，之后仅在出现新公告或新快讯命中时触发；快讯为关键词匹配，可能不完整。
               </li>
               <li>
-                <strong>字段缺失：</strong>振幅、量比等字段若快照未提供，会跳过并写入跳过明细，不伪造触发。
+                <strong>字段缺失：</strong>振幅、量比等字段若快照未提供，会跳过并写入跳过明细。
               </li>
             </ul>
           </section>
           <section className="panel alerts-side-card">
             <h3>口径与提示</h3>
             <p className="muted small-text">
-              预警只描述“你设置的规则被满足”，不预测涨跌、不构成买卖建议、不自动下单。所有规则、设置与日志保存在本机。
+              预警仅表示规则条件已满足，不预测涨跌、不构成买卖建议、不会自动下单。规则、设置与日志仅保存在本机。
             </p>
             <div className="alerts-side-links">
               <GlossaryLink id="alert-rule" label="预警规则与冷却" />

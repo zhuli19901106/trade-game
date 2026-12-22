@@ -427,7 +427,7 @@ export function WatchlistLivePanel({ watchlist, alertStatus }: WatchlistLivePane
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setActionInfo(`已导出 ${data.symbols.length} 个标的（含顺序、分组、标签、备注）为 watchlist-export.json`);
+      setActionInfo(`已导出 ${data.symbols.length} 个标的为 watchlist-export.json`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -496,26 +496,25 @@ export function WatchlistLivePanel({ watchlist, alertStatus }: WatchlistLivePane
       explain={
         <>
           <p>
-            <strong>这是什么：</strong>你的个人观察清单，保存在本机 <code>data/watchlist.json</code>
-            ，可混合指数、ETF、股票；不连接券商账户，也不读取真实持仓。
+            <strong>说明：</strong>个人自选清单，仅保存在本机，可包含指数、ETF 与股票；不连接券商账户，也不读取真实持仓。
           </p>
           <p>
-            <strong>数据：</strong>最新价/涨跌幅/成交额/换手来自腾讯实时快照（休市显示最近交易日收盘）；迷你走势来自当日分时最近 30 个点。失败时回退缓存或演示数据。
+            <strong>数据：</strong>最新价、涨跌幅、成交额与换手来自腾讯行情快照（休市显示最近交易日收盘）；数据源不可用时回退缓存或演示数据。
           </p>
           <p>
-            <strong>分组 / 标签 / 备注：</strong>点击行尾的铅笔按钮可编辑分组（如“核心 / 观察 / 银行”）、标签与备注，保存到本机文件；表格上方可按分组筛选，点击「管理分组」可重命名或删除分组（删除后成员并入默认分组，标签与备注保留）。
+            <strong>分组 / 标签 / 备注：</strong>点击行尾铅笔按钮可编辑分组、标签与备注；表格上方可按分组筛选，「管理分组」可重命名或删除分组（删除后成员并入默认分组，标签与备注保留）。
           </p>
           <p>
-            <strong>排序与批量操作：</strong>在「全部」视图下，拖拽行首的拖拽手柄（或聚焦后按 ↑ / ↓）可调整显示顺序，顺序保存在本机；勾选多行后可批量设置分组或批量移除。按分组筛选时不可拖拽，避免与隐藏行顺序混淆。
+            <strong>排序与批量操作：</strong>在「全部」视图下可拖拽行首手柄，或聚焦后按 ↑ / ↓ 调整顺序；勾选多行后可批量设置分组或移除。筛选分组时不可拖拽排序。
           </p>
           <p>
-            <strong>导入 / 导出：</strong>「导出」下载 JSON 备份（含顺序、自选代码与分组/标签/备注）；「导入」可勾选“覆盖导入”替换现有自选（默认合并），兼容只含字符串数组的旧格式，无效代码会被跳过并在页面提示。
+            <strong>导入 / 导出：</strong>可导出或导入 JSON 备份（含顺序、代码、分组、标签与备注）。导入默认合并，也可选择覆盖；无效代码会被跳过并提示。
           </p>
           <p>
-            <strong>预警：</strong>行尾铃铛按钮可为该标的设置预警（跳到「日常 → 预警中心」并预填作用域）；规则与触发日志只保存在本机，仅应用运行时评估，触发只提示“值得研究”，不是买卖建议。
+            <strong>预警：</strong>行尾铃铛按钮可跳转到「日常 → 预警中心」并预填标的；规则与触发日志仅保存在本机，仅应用运行时评估，触发仅提示值得研究，不构成买卖建议。
           </p>
           <p>
-            <strong>用法：</strong>点击任意行查看 K 线/分时/公告；行尾按钮可直达「分时盘口」，铃铛设置预警，铅笔编辑分组/标签/备注，× 移除；右上角搜索可添加。
+            <strong>操作：</strong>点击行查看详情；行尾按钮可进入盘口、设置预警、编辑备注或移除。
           </p>
           <p className="glossary-link-row">
             <GlossaryLink id="watchlist" label="自选观察池" />

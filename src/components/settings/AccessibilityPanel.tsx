@@ -10,7 +10,7 @@ export function AccessibilityPanel() {
   function update(patch: Partial<A11yPrefs>) {
     const next = saveA11yPrefs(patch);
     setPrefs(next);
-    setSavedNote('显示偏好已保存到本机（localStorage）');
+    setSavedNote('显示偏好已保存');
   }
 
   function reset() {
@@ -28,7 +28,7 @@ export function AccessibilityPanel() {
             无障碍与显示
           </div>
           <div className="panel-subtitle">
-            本机显示偏好：涨跌方向符号、密度与动效。仅保存在本机浏览器 localStorage，不参与行情/指标计算，也不会上传。
+            显示偏好：涨跌方向符号、密度与动效。仅保存在本机，不影响行情与指标计算，也不会上传。
           </div>
         </div>
         <button type="button" className="btn" onClick={reset}>
@@ -131,7 +131,7 @@ export function AccessibilityPanel() {
 
       <p className="footnote">
         键盘与焦点：全局提供“跳到主要内容”跳转链接（按 Tab 首先聚焦），按钮/输入/可点击表格行有清晰焦点环与 Enter/Space 激活；
-        正文与弱化文字对比度已按 WCAG AA 方向调整。方向符号仅增强可读性，不构成买卖信号。
+        显示偏好仅用于提升可读性，不影响数据与指标计算，也不构成买卖信号。
       </p>
     </section>
   );

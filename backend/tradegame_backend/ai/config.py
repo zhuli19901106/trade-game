@@ -243,9 +243,8 @@ class AiConfigStore:
                 "max_steps": DEFAULT_MAX_STEPS,
             },
             "note": (
-                "API Key 仅保存在本机（Windows 下使用当前用户 DPAPI 加密），不会返回给界面、"
-                "不会进入备份或诊断包；请求仅发送到你配置的 OpenAI 兼容接口。"
-                "模型输出可能出错，不代表投资建议。"
+                "API Key 仅保存在本机并使用当前用户加密，不会回显，也不进入备份或诊断包；"
+                "请求仅发送到所配置的 OpenAI 兼容接口。模型输出仅供参考，不构成投资建议。"
             ),
         }
 

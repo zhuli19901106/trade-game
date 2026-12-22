@@ -227,7 +227,7 @@ function App() {
   let pillText = '自动数据源';
   if (status.error && !statusData) {
     pillClass = 'pill-error';
-    pillText = '后端未连接';
+    pillText = '服务未连接';
   } else if (statusData?.runtime.force_demo) {
     pillClass = 'pill-warn';
     pillText = '演示模式';
@@ -339,13 +339,13 @@ function App() {
                 {statusData
                   ? statusData.runtime.force_demo
                     ? '演示数据模式'
-                    : '真实数据优先 · 自动回退'
+                    : '自动数据源'
                   : status.error
-                    ? '后端未连接'
-                    : '正在连接后端…'}
+                    ? '服务未连接'
+                    : '正在启动…'}
               </span>
             </div>
-            <div className="sidebar-version">只读研究工具 · 不连接账户 · 不下单</div>
+            <div className="sidebar-version">只读研究 · 不连接账户 · 不下单</div>
           </div>
         </aside>
 

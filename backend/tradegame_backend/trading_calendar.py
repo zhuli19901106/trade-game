@@ -67,7 +67,7 @@ def calendar_freshness(meta: dict[str, Any], today: date | None = None) -> dict[
             "status": "unavailable",
             "days_remaining": None,
             "refresh_needed": True,
-            "warning": "内置 A 股交易日历文件不可用：当前按工作日近似，法定节假日可能被误判为交易日。",
+            "warning": "A 股交易日历不可用：当前按工作日估算，法定节假日可能不准确。",
             "refresh_command": command,
         }
     days_remaining = (end_day - ref).days
@@ -77,7 +77,7 @@ def calendar_freshness(meta: dict[str, Any], today: date | None = None) -> dict[
             "days_remaining": days_remaining,
             "refresh_needed": True,
             "warning": (
-                f"内置 A 股交易日历已过期（覆盖至 {end_text}）：当前已按工作日近似，法定节假日可能被误判为交易日；"
+                f"A 股交易日历已过期（覆盖至 {end_text}）：当前按工作日估算，法定节假日可能不准确；"
                 f"请更新日历文件（{command}）。"
             ),
             "refresh_command": command,
@@ -89,7 +89,7 @@ def calendar_freshness(meta: dict[str, Any], today: date | None = None) -> dict[
             "refresh_needed": True,
             "warning": (
                 f"内置 A 股交易日历覆盖至 {end_text}（剩余 {days_remaining} 天）；"
-                f"跨年后未更新将退回工作日近似，法定节假日可能被误判。"
+                f"跨年后未更新将按工作日估算，法定节假日可能不准确。"
                 f"请在新一年休市安排公布后更新日历（{command}）并检查数据源是否已发布新一年数据。"
             ),
             "refresh_command": command,
@@ -150,11 +150,11 @@ def describe_calendar(day: date | None = None) -> dict[str, Any]:
     if covered:
         note = f"内置 A 股交易日历（{CALENDAR_START} ~ {CALENDAR_END}，来源：{CALENDAR_SOURCE}）"
     elif not CALENDAR_AVAILABLE:
-        note = "交易日历文件不可用：暂按工作日近似，法定节假日可能被误判为交易日"
+        note = "交易日历不可用：暂按工作日估算，法定节假日可能不准确"
     else:
         note = (
             f"日期超出内置交易日历范围（{CALENDAR_START} ~ {CALENDAR_END}）："
-            "仅按工作日近似，法定节假日可能被误判为交易日；更新日历请运行 scripts/build_cn_trade_calendar.py"
+            "仅按工作日估算，法定节假日可能不准确；请更新交易日历文件"
         )
     return {
         "source": CALENDAR_SOURCE,
