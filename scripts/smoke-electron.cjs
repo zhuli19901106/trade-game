@@ -87,9 +87,11 @@ const ROUTES = [
       const text = document.body.innerText;
       const research = !!document.querySelector('.fund-research-panel');
       const searchBox = !!document.querySelector('.fund-search-input input');
+      const compareInputs = document.querySelectorAll('.fund-table .compare-check-cell input[type=checkbox]').length;
+      const compareBar = !!document.querySelector('.fund-compare-bar');
       return {
-        ok: active.includes('基金') && text.includes('基金对比表') && research && searchBox && text.includes('简化风格箱') && text.includes('经理与规模历史') && text.includes('基金经理变动一览') && text.includes('同类对比') && text.includes('教学星级解释'),
-        active, research, searchBox,
+        ok: active.includes('基金') && text.includes('基金对比表') && research && searchBox && compareBar && compareInputs >= 10 && text.includes('简化风格箱') && text.includes('经理与规模历史') && text.includes('基金经理变动一览') && text.includes('同类对比') && text.includes('教学星级解释'),
+        active, research, searchBox, compareInputs,
       };
     })()`,
   },

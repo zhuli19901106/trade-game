@@ -264,8 +264,12 @@ export function SettingsPage() {
                   <span>研究面板新增「经理与规模历史」：现任经理卡（全职业生涯从业年限/在管规模/任期收益·同类平均·沪深300，源站口径提示）、近 5 季度规模条形与环比、基金经理变动一览（当前任期高亮）；失败仅该块不可用，演示数据标注。</span>
                 </div>
                 <div className="roadmap-item">
-                  <span className="badge badge-warn">进行中 · 基金模块 2.0</span>
-                  <span>2026-12-22 用户确认启动基金模块 2.0：S5-009 搜索/我的基金、S5-010 经理/规模历史已完成；下一步 S5-011 基金对比（2–4 只）与同类分位扩展，S5-012 ETF 跟踪误差覆盖可选。其他增强（如东财限流下的资金流真实备用源、安装包/自动更新等）仍需单独确认。</span>
+                  <span className="badge badge-live">已完成 · 基金对比</span>
+                  <span>基金对比表可勾选 2–4 只基金并排比较：风险调整收益（近3年年化/波动/夏普/索提诺/最大回撤/卡玛/正收益日占比）、阶段收益、管理费率、规模、现任经理、教学星级（非晨星官方）、全样本/同类夏普排名、简化风格箱或原因；对比栏管理与移除联动，演示/缓存逐项标注。</span>
+                </div>
+                <div className="roadmap-item">
+                  <span className="badge badge-warn">后续 · 待用户确认</span>
+                  <span>基金模块 2.0 计划内 S5-009 搜索/我的基金、S5-010 经理/规模历史、S5-011 基金对比均已完成（2026-12-22）；可选后续 S5-012 ETF 跟踪误差覆盖扩展（债券/黄金/QDII 指数与汇率）及其他增强（如东财限流下的资金流真实备用源、安装包/自动更新等）需单独确认后再排期。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-muted">后续 / 暂缓</span>

@@ -746,6 +746,14 @@ MarketStatus:
 - **测试/实测**：`test_fund_research.py::test_parse_manager_history_and_pingzhong_history_fields`；真实服务测试新增三块断言、缓存不重复调用 `fetch_manager_history`、经理页失败降级；demo 测试三块 is_demo 且 provider/manager 调用为空；`test_api.py::test_fund_research_endpoint` 断言三块演示数据。全量 pytest **112 passed**、test:ui 6/6、build、smoke 20/20；真实 110022 与 Electron 实测值见 D-067。
 - **局限**：规模历史仅 5 个季度；经理源站字段/百分比非官方认证；在管规模含共管基金；jjjl 页面可能改版/失败；经理变动区间单基金层面、共管重叠；历史回报不代表未来；演示仅流程；不构成投资建议。
 
+### 3.64 基金对比（2–4 只）与同类分位扩展（S5-011，D-068）
+- **服务层**：`FundResearchService.compare(codes)`：规范化 `fund.` 前缀/去空/去重保序；`len<2` 或 `>4` → `ServiceError`；预校验 `find_raw_fund`（未知 `NotFoundError`）；`ThreadPoolExecutor(max_workers=min(4,len))` 并行 `research(code)`，每项精简 `{fund, risk_stats, rating_explanation, style_box, manager_profiles, manager_history, scale_history, is_demo, stale}`（不含 peers）；响应 `{codes, items, generated_at, is_demo:any, stale:any, caveats:4 条, disclaimer}`；caveats 固定 4 条（不构成推荐、教学星级样本内分位随我的基金变化且非晨星官方、风格箱前十大代理非官方、缓存/演示逐项标注）。`force_demo` 全部演示且不触网。API `POST /api/funds/compare`（`schemas.FundCompareRequest`）。
+- **动态同类分位**：`overview` 已合并我的基金并动态输出 `rating_note`/`disclaimer`；`peers` 按同 category 同 is_demo 组合，新增我的基金后样本与排名自然变化；对比 caveats 再次提示。
+- **前端 `FundComparePanel.tsx`**：props `{codes, onClose?}`；`useEffect` POST `/api/funds/compare`（codes key，序号/取消保护，reload tick）；20 行指标渲染表（列=基金）：类别/类型、现任经理（+manager_profiles 从业年限）、规模+日期、管理费率、教学星级（非晨星官方）、近1/3/6月/1年、近3年年化、年化波动、夏普、索提诺、最大回撤、卡玛、正收益日占比、全样本夏普排名、同类组夏普排名（+组名/小样本）、简化风格箱或 `style_box.reason`、数据状态（演示/缓存/真实）；列头演示/缓存徽标；底部生成时间、4 条 caveats、disclaimer、`GlossaryLink`（fund-style-box/sharpe-calmar/fund-nav）；空/loading/error/刷新失败提示。
+- **前端 `FundsPage.tsx`**：状态 `compareCodes`/`compareOpen`；`toggleCompare` 最多 4 只、`clearCompare`；`useEffect([overview.data])` 清理已不存在的代码；删我的基金时同步移除对比并在剩余 <2 时关闭；表格新增 `compare-check-head/cell` 复选框列（`stopPropagation`、`aria-label="加入基金对比：…"`、满 4 禁用未选项、勾选无行选中副作用）；对比栏 `.fund-compare-bar`（已选 chips + 单独移除 ×、开始对比（N/4，<2 禁用）、清空、4 只上限提示）；`compareOpen && codes.length>=2` 渲染 `.fund-compare-wrap > FundComparePanel`（`onClose` 收起）；`styles.css` 追加 `.fund-compare-bar/.compare-chip/.compare-check-*/.fund-compare-wrap/.fund-compare-panel/.fund-compare-table`（单元格换行、首列标签窄列、横向滚动）；`types.ts` 新增 `FundCompareItem/FundCompareResponse`；smoke `#/funds` 断言 `.fund-compare-bar` 与复选框 ≥10。
+- **测试/实测**：`test_fund_research.py::test_fund_research_compare_validation_and_payload`（保序/反序/紧凑项/校验/演示不触网）与 `test_api.py::test_fund_compare_endpoint`；修复 `test_daily_alerts` 对交易时段的时段依赖断言；全量 pytest **114 passed**、test:ui 6/6、build、smoke 20/20；Electron 实测勾选 110022 + 519736 → 对比栏 → 面板 2 列 20 行（经理萧楠/王崇、2/3 星、3 年年化 -2.77%/+4.53%、夏普 -0.27/0.18、最大回撤 -34.04%/-20.14%、风格箱 大盘·成长/大盘·价值）与 caveats 正常。
+- **局限**：首次最多 4 只并行研究请求可能耗时数秒；对比表不含 peers/持仓明细；风格箱随行情快照/报告期变动；教学星级/同类排名随我的基金增删变化且非晨星官方；演示/缓存逐项标注；不构成投资建议。
+
 ## 4. 前端设计
 
 ### 4.1 页面与路由

@@ -5,6 +5,7 @@ import math
 import pandas as pd
 
 from tradegame_backend.config import Settings
+from tradegame_backend.errors import NotFoundError, ServiceError
 from tradegame_backend.fund_data import parse_manager_history_html, parse_pingzhongdata
 from tradegame_backend.fund_research import (
     FundResearchService,
@@ -508,3 +509,66 @@ def test_fund_research_unavailable_style_cases_and_demo(tmp_path):
     assert demo_tencent.calls == 0
     gold = demo_service.research("000216")
     assert gold["style_box"]["available"] is False and gold["style_box"]["is_demo"] is True
+
+
+def test_fund_research_compare_validation_and_payload(tmp_path):
+    provider = FakeProfileProvider()
+    tencent = FakeTencent()
+    service = FundResearchService(
+        _settings(tmp_path), None, FakeFunds(demo=False), provider, tencent
+    )
+    body = service.compare(["110022", "fund.519736"])
+    assert body["codes"] == ["110022", "519736"]
+    assert len(body["items"]) == 2
+    assert [item["fund"]["code"] for item in body["items"]] == ["110022", "519736"]
+    first = body["items"][0]
+    assert first["fund"]["name"] == "易方达消费行业股票A"
+    assert first["fund"]["managers"] == ["经理甲"]
+    assert first["risk_stats"]["sortino"] is not None
+    assert first["rating_explanation"]["not_official"] is True
+    assert first["style_box"]["available"] is True
+    assert first["manager_profiles"]["available"] is True
+    assert first["manager_history"]["available"] is True
+    assert first["scale_history"]["available"] is True
+    assert first["is_demo"] is False and first["stale"] is False
+    assert "peers" not in first  # compact compare item
+    assert body["is_demo"] is False and body["stale"] is False
+    assert len(body["caveats"]) == 4 and "不构成投资建议" in body["disclaimer"]
+
+    reversed_body = service.compare(["519736", "110022"])
+    assert reversed_body["codes"] == ["519736", "110022"]
+    assert [item["fund"]["code"] for item in reversed_body["items"]] == ["519736", "110022"]
+
+    for bad_codes in (["110022"], ["110022", "110022"], []):
+        try:
+            service.compare(bad_codes)
+            raise AssertionError(f"应拒绝：{bad_codes}")
+        except ServiceError:
+            pass
+    try:
+        service.compare(["110022", "519736", "003096", "005827", "000961"])
+        raise AssertionError("超过 4 只应拒绝")
+    except ServiceError:
+        pass
+    try:
+        service.compare(["110022", "999999"])
+        raise AssertionError("未知基金应 404")
+    except NotFoundError:
+        pass
+
+    # Demo mode: compare payload is marked demo and never touches providers.
+    demo_provider = FakeProfileProvider()
+    demo_tencent = FakeTencent()
+    demo_service = FundResearchService(
+        _settings(tmp_path / "demo", force_demo=True),
+        None,
+        FakeFunds(demo=True),
+        demo_provider,
+        demo_tencent,
+    )
+    demo = demo_service.compare(["110022", "519736"])
+    assert demo["is_demo"] is True
+    assert all(item["is_demo"] is True for item in demo["items"])
+    assert all(item["style_box"]["is_demo"] is True for item in demo["items"])
+    assert demo_provider.calls == [] and demo_provider.manager_calls == []
+    assert demo_tencent.calls == 0

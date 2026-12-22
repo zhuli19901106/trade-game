@@ -188,9 +188,15 @@ def test_alert_evaluate_price_cooldown_logs_and_settings(client, monkeypatch):
     assert payload["today_trigger_count"] == 1
     assert payload["log_total"] == 1
     assert payload["is_demo"] is True
-    assert any("规则触发" not in note and "休市" in note for note in payload["notes"]) or any(
-        "交易" in note for note in payload["notes"]
-    )
+    market_status = client.get("/api/market/status").json()
+    if market_status.get("is_trading"):
+        # During live trading hours there is no closed-market manual-snapshot note.
+        assert all("休市" not in note for note in payload["notes"])
+    else:
+        assert any(
+            "规则触发" not in note and ("休市" in note or "交易" in note)
+            for note in payload["notes"]
+        )
 
     # Second evaluation within cooldown is suppressed and writes no duplicate log.
     second = client.post("/api/daily/alerts/evaluate").json()

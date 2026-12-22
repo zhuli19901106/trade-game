@@ -515,6 +515,36 @@ def test_fund_research_endpoint(client):
     assert missing.status_code == 404
 
 
+def test_fund_compare_endpoint(client):
+    response = client.post("/api/funds/compare", json={"codes": ["110022", "519736"]})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["codes"] == ["110022", "519736"]
+    assert len(body["items"]) == 2
+    assert body["is_demo"] is True
+    for item in body["items"]:
+        assert item["is_demo"] is True
+        assert item["fund"]["is_demo"] is True
+        assert item["risk_stats"]["is_demo"] is True
+        assert item["style_box"]["is_demo"] is True
+        assert item["manager_profiles"]["is_demo"] is True
+        assert "peers" not in item
+    assert len(body["caveats"]) == 4
+
+    assert client.post("/api/funds/compare", json={"codes": ["110022"]}).status_code == 400
+    assert (
+        client.post("/api/funds/compare", json={"codes": ["110022", "110022"]}).status_code
+        == 400
+    )
+    too_many = client.post(
+        "/api/funds/compare",
+        json={"codes": ["110022", "519736", "003096", "005827", "000961"]},
+    )
+    assert too_many.status_code == 400
+    unknown = client.post("/api/funds/compare", json={"codes": ["110022", "999999"]})
+    assert unknown.status_code == 404
+
+
 def test_etf_profile_endpoint(client):
     response = client.get("/api/instruments/sh.510300/etf")
     assert response.status_code == 200

@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { GlossaryLink } from '../components/GlossaryLink';
 import { FundResearchPanel } from '../components/fund/FundResearchPanel';
 import { FundSearchBox } from '../components/fund/FundSearchBox';
+import { FundComparePanel } from '../components/fund/FundComparePanel';
 import { activateOnKey } from '../lib/a11y';
 import {
   fmtNumber,
@@ -42,6 +43,8 @@ export function FundsPage() {
   const [query, setQuery] = useState('');
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
   const [pendingSymbol, setPendingSymbol] = useState<string | null>(null);
+  const [compareCodes, setCompareCodes] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removingCustom, setRemovingCustom] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -80,6 +83,16 @@ export function FundsPage() {
       setPendingSymbol(null);
     }
   }, [pendingSymbol, overview.data]);
+
+  useEffect(() => {
+    if (!overview.data) return;
+    setCompareCodes((prev) => {
+      const next = prev.filter((code) =>
+        overview.data?.funds.some((fund) => fund.code === code),
+      );
+      return next.length === prev.length ? prev : next;
+    });
+  }, [overview.data]);
 
   const selected: FundItem | null =
     filtered.find((fund) => fund.symbol === selectedSymbol) ?? filtered[0] ?? null;
@@ -145,6 +158,19 @@ export function FundsPage() {
     }
   }
 
+  function toggleCompare(code: string) {
+    setCompareCodes((prev) => {
+      if (prev.includes(code)) return prev.filter((item) => item !== code);
+      if (prev.length >= 4) return prev;
+      return [...prev, code];
+    });
+  }
+
+  function clearCompare() {
+    setCompareCodes([]);
+    setCompareOpen(false);
+  }
+
   async function handleRemoveCustom(code: string) {
     setRemovingCustom(true);
     setRemoveError(null);
@@ -153,6 +179,11 @@ export function FundsPage() {
       setConfirmRemove(false);
       setPendingSymbol(null);
       setSelectedSymbol(null);
+      setCompareCodes((prev) => {
+        const next = prev.filter((item) => item !== code);
+        if (next.length < 2) setCompareOpen(false);
+        return next;
+      });
       overview.reload();
     } catch (err: unknown) {
       setRemoveError(err instanceof Error ? err.message : String(err));
@@ -289,6 +320,45 @@ export function FundsPage() {
             </div>
           </div>
 
+          <div className="fund-compare-bar">
+            <span className="muted small-text">基金对比（勾选 2–4 只）：</span>
+            {compareCodes.length === 0 ? (
+              <span className="muted small-text">尚未选择</span>
+            ) : (
+              compareCodes.map((code) => {
+                const fund = funds.find((item) => item.code === code);
+                return (
+                  <span key={code} className="compare-chip">
+                    <span>{fund?.name ?? code}</span>
+                    <button
+                      type="button"
+                      aria-label={`移出对比：${fund?.name ?? code}`}
+                      onClick={() => toggleCompare(code)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                );
+              })
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={compareCodes.length < 2}
+              onClick={() => setCompareOpen(true)}
+            >
+              开始对比（{compareCodes.length}/4）
+            </button>
+            {compareCodes.length > 0 && (
+              <button type="button" className="link-btn" onClick={clearCompare}>
+                清空
+              </button>
+            )}
+            {compareCodes.length >= 4 && (
+              <span className="muted small-text">已达 4 只上限</span>
+            )}
+          </div>
+
           {filtered.length === 0 ? (
             <EmptyState message="没有符合筛选条件的基金，试试清空搜索或切换类别。" />
           ) : (
@@ -296,6 +366,7 @@ export function FundsPage() {
               <table className="data-table fund-table">
                 <thead>
                   <tr>
+                    <th className="compare-check-head">对比</th>
                     <th>基金</th>
                     <th>类别</th>
                     <th className="align-right">近 1 年</th>
@@ -320,6 +391,20 @@ export function FundsPage() {
                         onClick={() => setSelectedSymbol(fund.symbol)}
                         onKeyDown={(event) => activateOnKey(event, () => setSelectedSymbol(fund.symbol))}
                       >
+                        <td
+                          className="compare-check-cell"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={compareCodes.includes(fund.code)}
+                            disabled={
+                              !compareCodes.includes(fund.code) && compareCodes.length >= 4
+                            }
+                            aria-label={`加入对比：${fund.name}`}
+                            onChange={() => toggleCompare(fund.code)}
+                          />
+                        </td>
                         <td>
                           <div className="cell-title">
                             <span className="cell-name">{fund.name}</span>
@@ -375,6 +460,12 @@ export function FundsPage() {
             <GlossaryLink id="fund-nav" label="基金净值与指标口径" />
           </p>
         </section>
+      )}
+
+      {compareOpen && compareCodes.length >= 2 && (
+        <div className="fund-compare-wrap">
+          <FundComparePanel codes={compareCodes} onClose={() => setCompareOpen(false)} />
+        </div>
       )}
 
       {selected && (

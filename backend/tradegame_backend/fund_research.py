@@ -18,6 +18,7 @@ import re
 import threading
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any
 
@@ -934,6 +935,60 @@ class FundResearchService:
             "stale": False,
             "reason": None,
             "note": "演示规模历史（程序模拟，不代表真实基金规模）；" + FundResearchService.SCALE_NOTE,
+        }
+
+    def compare(self, codes: list[str]) -> dict[str, Any]:
+        cleaned: list[str] = []
+        for raw in codes or []:
+            text = str(raw or "").strip()
+            if text.startswith("fund."):
+                text = text[5:]
+            if not text:
+                continue
+            if text not in cleaned:
+                cleaned.append(text)
+        if len(cleaned) < 2:
+            raise ServiceError("请选择 2–4 只不同的基金进行对比")
+        if len(cleaned) > 4:
+            raise ServiceError("基金对比最多选择 4 只，请减少勾选")
+        for code in cleaned:
+            if self.funds.find_raw_fund(code) is None:
+                raise NotFoundError(f"未找到基金：{code}")
+
+        def build(code: str) -> dict[str, Any]:
+            research = self.research(code)
+            return {
+                "fund": research["fund"],
+                "risk_stats": research["risk_stats"],
+                "rating_explanation": research["rating_explanation"],
+                "style_box": research["style_box"],
+                "manager_profiles": research["manager_profiles"],
+                "manager_history": research["manager_history"],
+                "scale_history": research["scale_history"],
+                "is_demo": research["is_demo"],
+                "stale": research["stale"],
+            }
+
+        with ThreadPoolExecutor(max_workers=min(4, len(cleaned))) as executor:
+            items = list(executor.map(build, cleaned))
+        any_demo = any(bool(item.get("is_demo")) for item in items)
+        any_stale = any(bool(item.get("stale")) for item in items)
+        return {
+            "codes": cleaned,
+            "items": items,
+            "generated_at": iso_now(),
+            "is_demo": any_demo,
+            "stale": any_stale,
+            "caveats": [
+                "并排对比仅展示各基金在同一页面口径下的指标，不构成推荐或买卖建议；教学星级、同类组排名与风格标签均不预示未来表现。",
+                "教学星级为当前本页真实基金样本内近 3 年夏普分位（方法演示，非晨星官方评级）；添加/移除「我的基金」会改变样本与星级。",
+                "简化风格箱为季报前十大持仓的加权中位市值/PE/PB 代理（非晨星官方风格箱）；债券、商品、QDII、ETF 联接等不适用时会显示原因。",
+                "各项数据可能来自缓存或演示回退（见各基金 is_demo/stale 标注）；费率、规模、经理与持仓以基金合同、定期报告与基金公司最新公告为准。",
+            ],
+            "disclaimer": (
+                "基金对比为学习研究工具，所有指标为历史统计或方法演示，不构成投资建议；"
+                "演示/缓存数据不得用于真实投资判断。"
+            ),
         }
 
     def research(self, code: str) -> dict[str, Any]:

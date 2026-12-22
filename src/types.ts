@@ -1197,6 +1197,28 @@ export interface FundResearchResponse {
   disclaimer: string;
 }
 
+export interface FundCompareItem {
+  fund: FundResearchSummary;
+  risk_stats: FundRiskStats;
+  rating_explanation: FundRatingExplanation;
+  style_box: FundStyleBox;
+  manager_profiles: FundManagerProfilesBlock;
+  manager_history: FundManagerHistoryBlock;
+  scale_history: FundScaleHistoryBlock;
+  is_demo: boolean;
+  stale: boolean;
+}
+
+export interface FundCompareResponse {
+  codes: string[];
+  items: FundCompareItem[];
+  generated_at: string;
+  is_demo: boolean;
+  stale: boolean;
+  caveats: string[];
+  disclaimer: string;
+}
+
 export interface LabMetric {
   symbol: string;
   name: string;
