@@ -269,7 +269,7 @@ export function SettingsPage() {
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-warn">后续 · 待用户确认</span>
-                  <span>基金模块 2.0 计划内 S5-009 搜索/我的基金、S5-010 经理/规模历史、S5-011 基金对比均已完成（2026-12-22）；可选后续 S5-012 ETF 跟踪误差覆盖扩展（债券/黄金/QDII 指数与汇率）及其他增强（如东财限流下的资金流真实备用源、安装包/自动更新等）需单独确认后再排期。</span>
+                  <span>基金模块 2.0 计划内 S5-009 搜索/我的基金、S5-010 经理/规模历史、S5-011 基金对比均已完成（2026-12-22）；可选 S5-012 部分完成：黄金 ETF 518880 已接入黄金9999 现货日线（1y/3y 跟踪误差），债券（000140 无历史）与 QDII（基准/时区非同口径）保留未计算原因。其他增强（如东财限流下的资金流真实备用源、安装包/自动更新等）需单独确认后再排期。</span>
                 </div>
                 <div className="roadmap-item">
                   <span className="badge badge-muted">后续 / 暂缓</span>

@@ -246,7 +246,8 @@ class FakeEtfProvider:
         self.index_calls.append(index_symbol)
         if self.fail_index:
             raise RuntimeError("模拟指数日线失败")
-        return {"name": "沪深300", "closes": _make_index_closes()}
+        name = "黄金9999" if index_symbol == "118.AU9999" else "沪深300"
+        return {"name": name, "closes": _make_index_closes()}
 
 
 class FakeTencent:
@@ -343,12 +344,21 @@ def test_etf_service_unsupported_tracking_nav_fallback_and_stale(tmp_path):
     assert provider.index_calls == []
 
     # 518880: gold ETF with no stock/bond holdings -> note only, no data_note error.
+    # S5-012: tracking now uses Eastmoney SGE gold spot (118.AU9999) same-currency series.
     tencent.override_quote = None
     gold = service.get_etf("sh.518880")
     assert gold["is_demo"] is False
     assert gold["holdings"]["items"] == [] and "未披露" in gold["holdings"]["note"]
     assert gold["data_note"] is None
-    assert gold["tracking"]["available"] is False and "黄金" in gold["tracking"]["reason"]
+    gold_tracking = gold["tracking"]
+    assert gold_tracking["available"] is True and gold_tracking["stale"] is False
+    assert gold_tracking["index_symbol"] == "118.AU9999"
+    assert gold_tracking["index_name"] == "黄金9999"
+    assert "黄金现货" in gold_tracking["source_label"]
+    assert [window["key"] for window in gold_tracking["windows"]] == ["1y", "3y"]
+    assert all(window["tracking_error"] > 0 for window in gold_tracking["windows"])
+    assert any("黄金 9999 现货" in caveat for caveat in gold_tracking["caveats"])
+    assert provider.index_calls == ["118.AU9999"]
 
     # Expire caches and fail network: stale profile/quote served with stale flags.
     with service._lock:
@@ -394,6 +404,9 @@ def test_etf_service_fallback_demo_and_force_demo(tmp_path):
     assert demo["fees"]["source"] == "demo"
     gold = demo_service.get_etf("sh.518880")
     assert gold["holdings"]["items"] == [] and gold["holdings"]["is_demo"] is True
+    assert gold["tracking"]["available"] is True and gold["tracking"]["is_demo"] is True
+    assert gold["tracking"]["index_symbol"] == "118.AU9999"
+    assert all(window["tracking_error"] > 0 for window in gold["tracking"]["windows"])
     bond = demo_service.get_etf("sh.511010")
     assert bond["tracking"]["available"] is False and "债券" in bond["tracking"]["reason"]
     assert bond["holdings"]["kind"] == "bond"

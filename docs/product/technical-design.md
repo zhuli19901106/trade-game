@@ -754,6 +754,13 @@ MarketStatus:
 - **测试/实测**：`test_fund_research.py::test_fund_research_compare_validation_and_payload`（保序/反序/紧凑项/校验/演示不触网）与 `test_api.py::test_fund_compare_endpoint`；修复 `test_daily_alerts` 对交易时段的时段依赖断言；全量 pytest **114 passed**、test:ui 6/6、build、smoke 20/20；Electron 实测勾选 110022 + 519736 → 对比栏 → 面板 2 列 20 行（经理萧楠/王崇、2/3 星、3 年年化 -2.77%/+4.53%、夏普 -0.27/0.18、最大回撤 -34.04%/-20.14%、风格箱 大盘·成长/大盘·价值）与 caveats 正常。
 - **局限**：首次最多 4 只并行研究请求可能耗时数秒；对比表不含 peers/持仓明细；风格箱随行情快照/报告期变动；教学星级/同类排名随我的基金增删变化且非晨星官方；演示/缓存逐项标注；不构成投资建议。
 
+### 3.65 ETF 跟踪误差覆盖扩展（S5-012，D-069，黄金 518880）
+- **探针结论**：东财 `push2his` `118.AU9999` 黄金9999 现货日线可用（lmt=800 自 2023-09-04）；债券指数 000140 东财 `1.000140` 空、新浪 `sh000140` null；`100.NDX`/`133.USDCNH` 可得但 513100 基准为汇率调整后总收益指数且 QDII 净值时区/披露错位，非同口径，不接入。
+- **后端**：`etf_data.INDEX_MAP` 增 `"518880": ("118.AU9999", "黄金9999", "118.AU9999")`；`fetch_index_kline` 增加 `re.fullmatch(r"\d+\.[A-Za-z0-9]+", index_symbol)` 直接作为 secid；`TRACKING_METHOD` 泛化为「跟踪标的（指数/现货）收盘价」；新增 `TRACKING_CAVEATS_COMMODITY`；`TRACKING_SKIP_REASONS` 仅 511010/513100 并写入探针日期与原因。`etf_service._tracking_block` 对 `118.` 使用商品 caveats 与 `source_label="东方财富（黄金现货 Au9999 日线）"`；`_build_demo` 对 118 映射使用商品 caveats + 演示 caveat，其余演示逻辑不变。
+- **文档/词典**：`etf-premium` 覆盖 6 权益 + 黄金 518880，说明债券/QDII 未计算原因；教程 03、README、AGENTS 同步；探针报告 `docs/research/etf-tracking-source-probe-2026-12-22.md`。
+- **测试/实测**：`test_etf_real.py` 5 项通过（Fake `fetch_index_kline("118.AU9999")` 返回黄金9999；真实/demo/stale 断言更新）；真实模式 518880 1y TE 0.0006/偏离 -0.0051、3y TE 0.0014/偏离 -0.0309；债券/QDII 仍 unavailable + reason；不触网 force_demo 保持。全量 pytest 114 passed、test:ui 6/6、build、smoke 20/20；Electron `#/market/sh.518880?tab=etf` 跟踪表来源与 caveats 展示正常。
+- **局限**：仅 518880 一只黄金 ETF；现货无持有成本/税费、基金现金拖累与日终估值时点差异；债券/QDII 仍未覆盖；不构成投资建议。
+
 ## 4. 前端设计
 
 ### 4.1 页面与路由
